@@ -31,6 +31,21 @@ export const CONTACTS = {
 // « expirée » est calculé à la consultation, jamais enregistré comme statut.
 export const STATUTS = ['brouillon', 'validee', 'imprimee', 'suspendue', 'perdue', 'annulee'];
 export const STATUTS_MODIFIABLES = ['brouillon', 'validee', 'imprimee'];
+export const STATUTS_IMPRIMABLES = ['validee', 'imprimee'];
+
+// Transitions réservées à l'administrateur (miroir des règles Firestore).
+export const TRANSITIONS_ADMIN = {
+  brouillon: ['validee', 'annulee'],
+  validee: ['suspendue', 'perdue', 'annulee'],
+  imprimee: ['suspendue', 'perdue', 'annulee'],
+  suspendue: ['validee', 'annulee'],
+  perdue: ['annulee'],
+  annulee: [],
+};
+
+export function transitionAdminAutorisee(ancien, nouveau) {
+  return (TRANSITIONS_ADMIN[ancien] || []).includes(nouveau);
+}
 
 export const STATUT_LABELS = {
   brouillon: 'Brouillon',
@@ -69,6 +84,22 @@ export function cardState({ statut, dateExpiration }, now = new Date()) {
   return 'inconnue';
 }
 
+// Une carte n'est imprimable que si elle est validée ou imprimée et non expirée.
+export function carteImprimable(fiche, now = new Date()) {
+  return cardState(fiche, now) === 'valide';
+}
+
+// Action inscrite au journal lors d'un changement de statut par l'administrateur.
+export function actionStatutAdmin(ancien, nouveau) {
+  if (nouveau === 'validee') {
+    return ancien === 'suspendue' ? 'reactivation_carte' : 'validation_carte';
+  }
+  if (nouveau === 'suspendue') return 'suspension_carte';
+  if (nouveau === 'perdue') return 'carte_perdue';
+  if (nouveau === 'annulee') return 'annulation_carte';
+  return 'modification_fiche';
+}
+
 /* ------------------------------------------------------------------ */
 /* Dates et noms                                                       */
 /* ------------------------------------------------------------------ */
@@ -104,6 +135,13 @@ export function ajouterMois(dateIso, mois) {
   const dernierJour = new Date(Date.UTC(anneeCible, moisCible + 1, 0)).getUTCDate();
   const jourCible = Math.min(jour, dernierJour);
   return `${anneeCible}-${String(moisCible + 1).padStart(2, '0')}-${String(jourCible).padStart(2, '0')}`;
+}
+
+// Date courte pour la carte : « 1985-04-12 » → « 12/04/1985 ».
+export function formatDateCourte(dateIso) {
+  if (!dateIsoValide(dateIso)) return String(dateIso ?? '');
+  const [annee, mois, jour] = dateIso.split('-');
+  return `${jour}/${mois}/${annee}`;
 }
 
 // Année académique commençant en septembre : 2026-10-01 → « 2026-2027 ».

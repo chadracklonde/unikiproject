@@ -2,12 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ROLES,
+  STATUTS_IMPRIMABLES,
+  TRANSITIONS_ADMIN,
+  actionStatutAdmin,
   ajouterMois,
   anneeAcademique,
   cardState,
+  carteImprimable,
   dateIsoAujourdHui,
   dateIsoValide,
   fichePublique,
+  formatDateCourte,
   loginEmail,
   matriculeKey,
   nomComplet,
@@ -15,6 +20,7 @@ import {
   normaliserTexte,
   roleLabel,
   statutLabel,
+  transitionAdminAutorisee,
   validerFiche,
   validerReglages,
   verificationUrl
@@ -55,6 +61,38 @@ test('libellés et rôles', () => {
 test('adresse du QR', () => {
   assert.equal(verificationUrl('https://x.cd/', 'ab'), 'https://x.cd/v/ab');
   assert.equal(verificationUrl('https://x.cd', 'ab'), 'https://x.cd/v/ab');
+});
+
+test('carte imprimable et transitions d’administration', () => {
+  const now = new Date('2027-01-10T12:00:00Z');
+  assert.deepEqual(STATUTS_IMPRIMABLES, ['validee', 'imprimee']);
+  assert.equal(carteImprimable({ statut: 'validee', dateExpiration: '2027-09-30' }, now), true);
+  assert.equal(carteImprimable({ statut: 'imprimee', dateExpiration: '2027-09-30' }, now), true);
+  assert.equal(carteImprimable({ statut: 'validee', dateExpiration: '2026-12-31' }, now), false);
+  assert.equal(carteImprimable({ statut: 'brouillon', dateExpiration: '2027-09-30' }, now), false);
+  assert.equal(carteImprimable({ statut: 'suspendue', dateExpiration: '2027-09-30' }, now), false);
+  assert.equal(carteImprimable({ statut: 'imprimee', dateExpiration: '2027-09-30' }, new Date('2027-10-01T00:00:00+02:00')), false);
+
+  assert.equal(transitionAdminAutorisee('brouillon', 'validee'), true);
+  assert.equal(transitionAdminAutorisee('brouillon', 'suspendue'), false);
+  assert.equal(transitionAdminAutorisee('suspendue', 'validee'), true);
+  assert.equal(transitionAdminAutorisee('perdue', 'validee'), false);
+  assert.equal(transitionAdminAutorisee('perdue', 'annulee'), true);
+  assert.equal(transitionAdminAutorisee('annulee', 'validee'), false);
+  assert.deepEqual(TRANSITIONS_ADMIN.annulee, []);
+
+  assert.equal(actionStatutAdmin('brouillon', 'validee'), 'validation_carte');
+  assert.equal(actionStatutAdmin('suspendue', 'validee'), 'reactivation_carte');
+  assert.equal(actionStatutAdmin('validee', 'suspendue'), 'suspension_carte');
+  assert.equal(actionStatutAdmin('imprimee', 'perdue'), 'carte_perdue');
+  assert.equal(actionStatutAdmin('perdue', 'annulee'), 'annulation_carte');
+});
+
+test('dates : format court pour la carte', () => {
+  assert.equal(formatDateCourte('1985-04-12'), '12/04/1985');
+  assert.equal(formatDateCourte('2026-12-27'), '27/12/2026');
+  assert.equal(formatDateCourte('invalide'), 'invalide');
+  assert.equal(formatDateCourte(''), '');
 });
 
 test('dates : validation et ajout de mois', () => {

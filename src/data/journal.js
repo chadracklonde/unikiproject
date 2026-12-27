@@ -6,6 +6,7 @@ const ACTIONS = {
   modification_fiche: 'Modification d’une fiche',
   modification_reglages: 'Modification des réglages',
   validation_carte: 'Validation d’une carte',
+  reactivation_carte: 'Réactivation d’une carte',
   impression_carte: 'Impression d’une carte',
   reimpression_carte: 'Réimpression d’une carte',
   suspension_carte: 'Suspension d’une carte',

@@ -1,0 +1,174 @@
+import {
+  collection,
+  doc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  runTransaction,
+  serverTimestamp,
+} from 'firebase/firestore';
+import { db } from '../firebase.js';
+import {
+  STATUTS,
+  STATUTS_IMPRIMABLES,
+  actionStatutAdmin,
+  cardState,
+  statutLabel,
+  transitionAdminAutorisee,
+} from '../model.js';
+
+function traduireErreur(erreur) {
+  if (erreur?.code === 'permission-denied') {
+    return new Error(
+      'Action refusée par le serveur. Vérifiez vos droits (seul l’administrateur gère les statuts) puis réessayez.'
+    );
+  }
+  if (erreur?.code === 'unavailable' || erreur?.code === 'deadline-exceeded') {
+    return new Error(
+      'Le serveur est injoignable. Vérifiez votre connexion Internet puis réessayez.'
+    );
+  }
+  if (erreur?.code === 'not-found') {
+    return new Error('Fiche introuvable : rechargez la page puis réessayez.');
+  }
+  return erreur;
+}
+
+export async function listerImpressions(agentId, maximum = 50) {
+  const snap = await getDocs(
+    query(
+      collection(db, 'agents', agentId, 'impressions'),
+      orderBy('date', 'desc'),
+      limit(maximum)
+    )
+  );
+  return snap.docs.map((document) => {
+    const data = document.data();
+    return {
+      id: document.id,
+      acteur: data.acteur || '',
+      acteurNom: data.acteurNom || '',
+      date: data.date && typeof data.date.toDate === 'function' ? data.date.toDate() : null,
+      face: data.face || '',
+      numeroCarte: data.numeroCarte || '',
+      verificationId: data.verificationId || '',
+    };
+  });
+}
+
+/**
+ * Enregistre un travail d'impression (recto ou verso) et fait passer la carte
+ * de « validée » à « imprimée » lors de la première impression.
+ */
+export async function enregistrerImpression({ agentId, face, utilisateur }) {
+  if (face !== 'recto' && face !== 'verso') {
+    throw new Error('Face d’impression invalide.');
+  }
+  if (!utilisateur?.uid) {
+    throw new Error('Votre session a expiré. Reconnectez-vous puis réessayez.');
+  }
+
+  const acteurNom = String(utilisateur.email || '').split('@')[0] || utilisateur.uid.slice(0, 8);
+  const agentRef = doc(db, 'agents', agentId);
+  const impressionRef = doc(collection(db, 'agents', agentId, 'impressions'));
+  const journalRef = doc(collection(db, 'journal'));
+
+  try {
+    return await runTransaction(db, async (transaction) => {
+      const snap = await transaction.get(agentRef);
+      if (!snap.exists()) throw new Error('Fiche introuvable.');
+      const agent = snap.data();
+
+      if (!STATUTS_IMPRIMABLES.includes(agent.statut) || cardState(agent) !== 'valide') {
+        if (agent.statut === 'validee' || agent.statut === 'imprimee') {
+          throw new Error('Cette carte est expirée : elle ne peut plus être imprimée.');
+        }
+        throw new Error(
+          `Cette carte ne peut pas être imprimée : elle est au statut « ${statutLabel(agent.statut).toLowerCase()} ».`
+        );
+      }
+
+      const premiereImpression = agent.statut === 'validee';
+      if (premiereImpression) {
+        transaction.update(agentRef, {
+          statut: 'imprimee',
+          modifiePar: utilisateur.uid,
+          modifieLe: serverTimestamp(),
+        });
+        transaction.update(doc(db, 'verifications', agent.verificationId), {
+          statut: 'imprimee',
+        });
+      }
+
+      transaction.set(impressionRef, {
+        acteur: utilisateur.uid,
+        acteurNom,
+        date: serverTimestamp(),
+        face,
+        numeroCarte: agent.numeroCarte,
+        verificationId: agent.verificationId,
+      });
+      transaction.set(journalRef, {
+        acteur: utilisateur.uid,
+        action: premiereImpression ? 'impression_carte' : 'reimpression_carte',
+        agentId,
+        date: serverTimestamp(),
+      });
+
+      return { premiereImpression, statut: 'imprimee', face };
+    });
+  } catch (erreur) {
+    throw traduireErreur(erreur);
+  }
+}
+
+/**
+ * Change le statut d'une carte (validation, suspension, perte, annulation ou
+ * réactivation). Réservé à l'administrateur par les règles Firestore.
+ */
+export async function changerStatutCarte({ agentId, nouveauStatut, utilisateur }) {
+  if (!utilisateur?.uid) {
+    throw new Error('Votre session a expiré. Reconnectez-vous puis réessayez.');
+  }
+  if (!STATUTS.includes(nouveauStatut)) {
+    throw new Error('Statut demandé invalide.');
+  }
+
+  const agentRef = doc(db, 'agents', agentId);
+  const journalRef = doc(collection(db, 'journal'));
+
+  try {
+    return await runTransaction(db, async (transaction) => {
+      const snap = await transaction.get(agentRef);
+      if (!snap.exists()) throw new Error('Fiche introuvable.');
+      const actuel = snap.data();
+
+      if (!transitionAdminAutorisee(actuel.statut, nouveauStatut)) {
+        throw new Error(
+          `Action impossible depuis le statut « ${statutLabel(actuel.statut).toLowerCase()} ».`
+        );
+      }
+
+      const action = actionStatutAdmin(actuel.statut, nouveauStatut);
+      transaction.update(agentRef, {
+        statut: nouveauStatut,
+        modifiePar: utilisateur.uid,
+        modifieLe: serverTimestamp(),
+      });
+      transaction.update(doc(db, 'verifications', actuel.verificationId), {
+        statut: nouveauStatut,
+      });
+      transaction.set(journalRef, {
+        acteur: utilisateur.uid,
+        action,
+        agentId,
+        date: serverTimestamp(),
+      });
+
+      return { statut: nouveauStatut };
+    });
+  } catch (erreur) {
+    throw traduireErreur(erreur);
+  }
+}

@@ -4,7 +4,7 @@ Application des cartes de service de l’**Université de Kindu** : fiches des a
 
 ## État actuel
 
-Le socle et le module **fiches des agents** sont en place :
+Le socle, le module **fiches des agents** et le module **carte, code QR et impression** sont en place :
 
 - application web installable (PWA) avec Vite ;
 - connexion par nom d’utilisateur et mot de passe Firebase (`<nom>@uniki.local`) ;
@@ -17,15 +17,27 @@ Le socle et le module **fiches des agents** sont en place :
 - numéro de carte automatique et séquentiel (`UNIKI-AAAA-00001`), matricule unique protégé par transaction, dates de délivrance/expiration et année académique calculées ;
 - fiche privée `agents/{id}` et fiche publique `verifications/{verificationId}` (sans adresse ni date de naissance), journal des actions et règles de sécurité testées ;
 - **réglages** (administrateur) : durée de validité, affichage de l’année, nom du Recteur, adresses, site web et adresse de base du code QR ;
-- **journal** (administrateur) : consultation des 100 dernières actions, en ajout seul.
+- **journal** (administrateur) : consultation des 100 dernières actions, en ajout seul ;
+- **carte de service et code QR** : aperçu recto/verso au modèle « Officiel » (85,6 × 54 mm), code QR généré vers l’adresse publique de la carte, impression recto puis verso agent par agent, réimpression, page de test et historique des impressions ;
+- **gestion des statuts** : validation, impression, suspension, déclaration de perte, annulation et réactivation.
 
-Les modules **carte et QR (impression)**, **vérification publique** et **changements de statut/impression** restent à construire.
+Le module **vérification publique** (`/v/<identifiant>`) reste à construire ; l’adresse `/v/…` affiche encore une page provisoire. Le remplacement d’une carte perdue ou d’un agent parti (nouvelle carte, ancien code QR désactivé) sera traité avec ce module.
 
 ### Statuts d’une carte
 
-Cycle enregistré : `brouillon` → `validee` → `imprimee`, puis `suspendue`, `perdue` ou `annulee`. Le statut `expiree` est calculé à la consultation selon la date d’expiration. Seul l’administrateur valide, suspend, déclare perdue ou annule une carte ; l’agent de saisie peut passer une carte validée en imprimée et remettre en validée une fiche imprimée corrigée (réimpression obligatoire). Une fiche suspendue, perdue ou annulée n’est modifiable que par l’administrateur et ne peut pas être supprimée.
+Cycle enregistré : `brouillon` → `validee` → `imprimee`, puis `suspendue`, `perdue` ou `annulee`. Le statut `expiree` est calculé à la consultation selon la date d’expiration. Seul l’administrateur valide, suspend, déclare perdue, annule ou réactive une carte ; l’agent de saisie peut imprimer une carte validée et remettre en validée une fiche imprimée corrigée (réimpression obligatoire). Une fiche suspendue, perdue ou annulée n’est modifiable que par l’administrateur et ne peut pas être supprimée. Une réimpression ne rend jamais une carte valide : une carte suspendue, perdue ou annulée ne peut pas être imprimée.
 
 La durée de validité réglée par l’administrateur s’applique aux nouvelles cartes et n’est pas imprimée sur la carte ; la modifier ne change ni les cartes existantes ni les codes QR.
+
+### Carte, code QR et impression
+
+- **Modèle « Officiel »** : recto avec bandeau bleu et filet jaune, logo, mentions de la République et du ministère, photo, numéro de carte, nom, date de naissance, fonction, grade, matricule, adresse, code QR et espace de signature « Le Recteur », année académique ; verso identique pour toutes les cartes (logo, devise « Travail, Qualité, Excellence », message aux autorités). L’espace de signature du Recteur reste vide en attendant la signature ou le sceau validé.
+- **Code QR** : contient uniquement l’adresse `https://unikicartes.web.app/v/<verificationId>` (base modifiable dans les réglages). L’identifiant ne change jamais pour une même carte.
+- **Page carte** (`/agents/<id>/carte`, accessible depuis la fiche agent) : aperçu recto/verso, informations, impression du recto puis du verso avec consigne pour retourner la carte, historique des impressions et, pour l’administrateur, gestion du statut avec confirmation.
+- **Impression** : depuis l’ordinateur relié à l’imprimante **Evolis Primacy** (pilote et logiciels de l’imprimante), format CR80 85,6 × 54 mm, marges « aucune », échelle 100 %, graphiques d’arrière-plan activés. Le navigateur ouvre la boîte d’impression ; l’application ne pilote pas l’imprimante directement. Chaque impression (recto, verso, réimpression) est enregistrée dans `agents/{id}/impressions` (qui, quand, quelle face) et dans le journal.
+- **Page de test** (`/test-impression`, accessible au personnel) : carte fictive portant la mention **SPÉCIMEN** sur ses deux faces, sans aucune donnée réelle et sans écriture dans la base. La mention SPÉCIMEN apparaît aussi sur les cartes en mode émulateur ; en production réelle, les cartes des agents ne la portent jamais, seule la page de test l’affiche.
+
+Pour imprimer : ouvrez la fiche d’un agent validé, cliquez sur **Carte et impression**, puis **Imprimer le recto**. Retirez la carte, retournez-la, replacez-la dans le bac, puis cliquez sur **Imprimer le verso**. En cas de doute sur le format, commencez par la page **Test d’impression**.
 
 ## Prérequis
 
@@ -118,7 +130,9 @@ npm run preview     # sert le dossier dist compilé
 npm run test:rules  # tests des règles Firestore et Storage sur les émulateurs
 ```
 
-`npm run test:rules` démarre seul les émulateurs Auth, Firestore et Storage, exécute les tests puis les arrête. Il vérifie notamment : accès anonyme refusé, lecture d’une seule fiche publique, création et modification des fiches, champs immuables, transitions de statut selon le rôle, absence de fuite de l’adresse et de la date de naissance, journal en ajout seul, réglages réservés à l’administrateur, compteur de numéros et verrous de matricule, contrôle des images dans Storage.
+`npm run test:rules` démarre seul les émulateurs Auth, Firestore et Storage, exécute les tests puis les arrête. Il vérifie notamment : accès anonyme refusé, lecture d’une seule fiche publique, création et modification des fiches, champs immuables, transitions de statut selon le rôle, absence de fuite de l’adresse et de la date de naissance, journal en ajout seul, historique des impressions en ajout seul par le personnel, réglages réservés à l’administrateur, compteur de numéros et verrous de matricule, contrôle des images dans Storage.
+
+`npm test` vérifie aussi le rendu du modèle « Officiel » (recto avec les champs de l’agent, verso identique pour tous, mention SPÉCIMEN, absence de l’année si l’option est désactivée) et le code QR généré.
 
 Pour un essai manuel, les émulateurs et l’application démarrent avec `npm run emulators`, `npm run emulators:seed` et `npm run dev`. Les données des émulateurs sont fictives et repartent de zéro à chaque redémarrage (sauf export configuré) ; relancez `npm run emulators:seed` après chaque démarrage.
 

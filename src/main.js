@@ -12,8 +12,11 @@ import { escapeHtml, icon } from './ui.js';
 import { consumeFlash } from './flash.js';
 import { vueAgents } from './views/agents.js';
 import { vueFormulaireAgent } from './views/agent-form.js';
+import { vueCarte } from './views/carte.js';
+import { vueTestImpression } from './views/test-impression.js';
 import { vueReglages } from './views/reglages.js';
 import { vueJournal } from './views/journal.js';
+import { viderFeuilleImpression } from './card.js';
 
 const root = document.querySelector('#app');
 
@@ -119,6 +122,7 @@ subscribeAuth((nouvelEtat) => {
 startAuth();
 
 function rendre() {
+  viderFeuilleImpression();
   if (currentPath.startsWith('/v/')) {
     afficherVerificationPublique();
     return;
@@ -513,10 +517,19 @@ function resoudrePage(role, nomUtilisateur) {
   if (currentPath === '/') return pageAccueil(role, nomUtilisateur);
   if (currentPath === '/agents') return vueAgents();
   if (currentPath === '/agents/nouveau') return vueFormulaireAgent();
+  if (currentPath === '/test-impression') return vueTestImpression();
   if (currentPath.startsWith('/agents/')) {
-    const id = decodeURIComponent(currentPath.slice('/agents/'.length));
-    if (!id || id.includes('/')) return pageIntrouvable();
-    return vueFormulaireAgent({ id });
+    const segments = currentPath.slice('/agents/'.length).split('/');
+    let id;
+    try {
+      id = decodeURIComponent(segments[0]);
+    } catch {
+      return pageIntrouvable();
+    }
+    if (!id || id === 'nouveau') return pageIntrouvable();
+    if (segments.length === 2 && segments[1] === 'carte') return vueCarte({ id });
+    if (segments.length === 1) return vueFormulaireAgent({ id });
+    return pageIntrouvable();
   }
   if (currentPath === '/journal') {
     if (role !== 'admin') return pageAccesRefuse();
@@ -537,6 +550,12 @@ function pageAccueil(role, nomUtilisateur) {
       icone: 'agents',
       titre: 'Fiches des agents',
       texte: 'Créer, rechercher et mettre à jour les fiches avec photo, matricule et numéro de carte.'
+    },
+    {
+      href: '/test-impression',
+      icone: 'printer',
+      titre: 'Test d’impression',
+      texte: 'Imprimer une carte fictive SPÉCIMEN pour vérifier le format CR80 et l’alignement.'
     },
     estAdmin
       ? {
@@ -603,29 +622,6 @@ function pageAccueil(role, nomUtilisateur) {
               <li>La page publique de vérification n’affiche jamais l’adresse ni la date de naissance.</li>
             </ul>
           </section>
-        </div>
-      </section>`
-  };
-}
-
-function pageEnPreparation({ surtitre, titre, description, icone }) {
-  return {
-    titre,
-    html: `
-      <section class="page">
-        <a class="retour" href="/" data-link>${icon('arrowLeft')} Tableau de bord</a>
-        <header class="entete-page">
-          <div>
-            <p class="surtitre">${escapeHtml(surtitre)}</p>
-            <h1 id="titre-page" tabindex="-1">${escapeHtml(titre)}</h1>
-            <p class="intro">${escapeHtml(description)}</p>
-          </div>
-        </header>
-        <div class="panneau panneau-vide">
-          <span class="pastille-icone pastille-grande">${icon(icone)}</span>
-          <h2>Module en préparation</h2>
-          <p>Ce module sera construit à l’étape suivante, avec ses règles de sécurité et ses tests.</p>
-          <a class="bouton bouton-secondaire" href="/" data-link>Retour à l’accueil</a>
         </div>
       </section>`
   };

@@ -139,6 +139,27 @@ service cloud.firestore {
     }
 
     /* ------------------------------------------------------------------ */
+    /* Historique des impressions (sous-collection d’une fiche, ajout seul) */
+    /* ------------------------------------------------------------------ */
+
+    function impressionValide(d) {
+      return d.keys().hasOnly(['acteur', 'acteurNom', 'date', 'face', 'numeroCarte', 'verificationId'])
+        && d.keys().hasAll(['acteur', 'acteurNom', 'date', 'face', 'numeroCarte', 'verificationId'])
+        && d.acteur == request.auth.uid
+        && estTexte(d.acteurNom, 1, 40)
+        && d.date == request.time
+        && d.face in ['recto', 'verso']
+        && estTexte(d.numeroCarte, 5, 40)
+        && estTexte(d.verificationId, 16, 40);
+    }
+
+    match /agents/{id}/impressions/{impressionId} {
+      allow read: if staff();
+      allow create: if staff() && impressionValide(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    /* ------------------------------------------------------------------ */
     /* Fiches publiques de vérification                                    */
     /* ------------------------------------------------------------------ */
 

@@ -27,7 +27,14 @@ const paths = {
   check: '<path d="m5 12 4 4L19 6"/>',
   refresh:
     '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
-  filter: '<path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/>'
+  filter: '<path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/>',
+  printer:
+    '<path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/>',
+  card: '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="11.5" r="2"/><path d="M4.5 17c.3-1.6 1.8-2.5 3.5-2.5s3.2.9 3.5 2.5"/><path d="M14 10h5"/><path d="M14 14h3.5"/>',
+  x: '<path d="m6 6 12 12"/><path d="m18 6-12 12"/>',
+  pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+  ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+  play: '<path d="m7 4 13 8-13 8Z"/>'
 };
 
 export function formatDateFr(valeur) {

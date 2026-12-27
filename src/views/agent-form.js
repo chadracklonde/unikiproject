@@ -200,7 +200,7 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin }) {
 
   return `
     <a class="retour" href="/agents" data-link>${icon('arrowLeft')} Fiches des agents</a>
-    <header class="entete-page">
+    <header class="entete-page${estCreation ? '' : ' entete-page-actions'}">
       <div>
         <p class="surtitre">${estCreation ? 'Nouvelle fiche' : 'Modification'}</p>
         <h1 id="titre-page" tabindex="-1">${estCreation ? 'Nouvelle fiche agent' : escapeHtml(nomComplet(agent))}</h1>
@@ -208,6 +208,11 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin }) {
           ? 'Renseignez la fiche de l’agent et ajoutez sa photo. Le numéro de carte est attribué automatiquement.'
           : `Numéro de carte : <strong>${escapeHtml(agent.numeroCarte)}</strong>. Le code QR reste le même ; toute modification d’une carte imprimée impose une réimpression.`}</p>
       </div>
+      ${
+        estCreation
+          ? ''
+          : `<a class="bouton bouton-secondaire bouton-largeur-auto" href="/agents/${encodeURIComponent(agent.id)}/carte" data-link>${icon('printer')} Carte et impression</a>`
+      }
     </header>
 
     <div id="erreur-formulaire" class="alerte alerte-erreur" role="alert" tabindex="-1" hidden></div>

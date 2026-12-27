@@ -1,0 +1,603 @@
+import { getAuthState } from '../auth.js';
+import { emulatorMode } from '../firebase.js';
+import { chargerAgent } from '../data/agents.js';
+import { chargerReglages } from '../data/reglages.js';
+import {
+  changerStatutCarte,
+  enregistrerImpression,
+  listerImpressions,
+} from '../data/cartes.js';
+import {
+  ajusterApercus,
+  ajusterCartes,
+  preparerCarte,
+  preparerFeuilleImpression,
+} from '../card.js';
+import {
+  cardState,
+  carteImprimable,
+  nomComplet,
+  statutLabel,
+  transitionAdminAutorisee,
+} from '../model.js';
+import { escapeHtml, formatDateFr, formatDateHeureFr, icon } from '../ui.js';
+
+export function vueCarte({ id }) {
+  return {
+    titre: 'Carte de service',
+    html: `
+      <section class="page page-carte">
+        <div class="chargement-liste" role="status">Chargement de la carte…</div>
+      </section>`,
+    monter: () => monterCarte({ id }),
+  };
+}
+
+async function monterCarte({ id, annonce = null }) {
+  const racine = document.querySelector('.page-carte');
+  if (!racine) return;
+
+  let agent;
+  let reglages;
+  let impressions;
+  let carte;
+  try {
+    [agent, reglages] = await Promise.all([chargerAgent(id), chargerReglages()]);
+    if (!agent) {
+      if (!document.body.contains(racine)) return;
+      racine.innerHTML = panneauIntrouvable();
+      return;
+    }
+    [impressions, carte] = await Promise.all([
+      listerImpressions(id),
+      preparerCarte(agent, reglages, { specimen: emulatorMode }),
+    ]);
+  } catch (erreur) {
+    if (!document.body.contains(racine)) return;
+    racine.innerHTML = panneauErreurChargement(erreur);
+    return;
+  }
+  if (!document.body.contains(racine)) return;
+
+  const estAdmin = getAuthState().role === 'admin';
+  const etat = cardState(agent);
+  const imprimable = carteImprimable(agent);
+
+  racine.innerHTML = gabaritCarte({
+    agent,
+    reglages,
+    impressions,
+    carte,
+    etat,
+    imprimable,
+    estAdmin,
+    annonce,
+    specimen: emulatorMode,
+  });
+  ajusterCartes(racine);
+  ajusterApercus(racine);
+  if (annonce) window.scrollTo({ top: 0, behavior: 'auto' });
+
+  /* --------------------------- Impression --------------------------- */
+
+  const zoneErreurImpression = racine.querySelector('#erreur-impression');
+  const zoneEtatImpression = racine.querySelector('#etat-impression');
+  let impressionEnCours = false;
+
+  const desactiverImpression = (desactive) => {
+    for (const bouton of racine.querySelectorAll('[data-face]')) bouton.disabled = desactive;
+  };
+
+  const lancerImpression = async (face) => {
+    if (impressionEnCours) return;
+    const utilisateur = getAuthState().user;
+    if (!utilisateur) {
+      afficherErreur(
+        zoneErreurImpression,
+        'Votre session a expiré. Reconnectez-vous puis réessayez.'
+      );
+      return;
+    }
+    impressionEnCours = true;
+    desactiverImpression(true);
+    if (zoneErreurImpression) {
+      zoneErreurImpression.hidden = true;
+      zoneErreurImpression.textContent = '';
+    }
+    if (zoneEtatImpression) zoneEtatImpression.textContent = 'Préparation de l’impression…';
+    const nomFace = face === 'recto' ? 'recto' : 'verso';
+    let impressionLancee = false;
+
+    try {
+      await preparerFeuilleImpression(face === 'recto' ? carte.recto : carte.verso);
+      if (!document.body.contains(racine)) return;
+      if (zoneEtatImpression) zoneEtatImpression.textContent = 'Ouverture de la boîte d’impression…';
+      window.print();
+      impressionLancee = true;
+      await enregistrerImpression({ agentId: agent.id, face, utilisateur });
+      if (!document.body.contains(racine)) return;
+      await monterCarte({ id: agent.id, annonce: `Impression du ${nomFace} enregistrée.` });
+    } catch (erreur) {
+      if (!document.body.contains(racine)) return;
+      impressionEnCours = false;
+      desactiverImpression(false);
+      if (zoneEtatImpression) zoneEtatImpression.textContent = '';
+      const debut = impressionLancee
+        ? `L’impression du ${nomFace} a été lancée, mais elle n’a pas pu être enregistrée : `
+        : 'L’impression n’a pas pu être lancée : ';
+      afficherErreur(
+        zoneErreurImpression,
+        debut + (erreur?.message || 'réessayez dans un instant.')
+      );
+    }
+  };
+
+  for (const bouton of racine.querySelectorAll('[data-face]')) {
+    bouton.addEventListener('click', () => lancerImpression(bouton.dataset.face));
+  }
+
+  /* ------------------------ Statut (admin) -------------------------- */
+
+  const zoneErreurStatut = racine.querySelector('#erreur-statut');
+  let actionStatutEnCours = false;
+
+  const changerStatut = async (nouveauStatut) => {
+    if (actionStatutEnCours) return;
+    const config = confirmationPour(agent.statut, nouveauStatut);
+    const confirme = await demanderConfirmation(config);
+    if (!confirme || !document.body.contains(racine)) return;
+
+    const utilisateur = getAuthState().user;
+    if (!utilisateur) {
+      afficherErreur(
+        zoneErreurStatut,
+        'Votre session a expiré. Reconnectez-vous puis réessayez.'
+      );
+      return;
+    }
+    actionStatutEnCours = true;
+    for (const bouton of racine.querySelectorAll('[data-statut]')) bouton.disabled = true;
+    if (zoneErreurStatut) {
+      zoneErreurStatut.hidden = true;
+      zoneErreurStatut.textContent = '';
+    }
+
+    try {
+      const ancienStatut = agent.statut;
+      await changerStatutCarte({ agentId: agent.id, nouveauStatut, utilisateur });
+      if (!document.body.contains(racine)) return;
+      await monterCarte({
+        id: agent.id,
+        annonce: messageStatutChange(ancienStatut, nouveauStatut),
+      });
+    } catch (erreur) {
+      if (!document.body.contains(racine)) return;
+      actionStatutEnCours = false;
+      for (const bouton of racine.querySelectorAll('[data-statut]')) bouton.disabled = false;
+      afficherErreur(
+        zoneErreurStatut,
+        erreur?.message || 'Le changement de statut a échoué. Réessayez dans un instant.'
+      );
+    }
+  };
+
+  for (const bouton of racine.querySelectorAll('[data-statut]')) {
+    bouton.addEventListener('click', () => changerStatut(bouton.dataset.statut));
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Gabarit                                                             */
+/* ------------------------------------------------------------------ */
+
+function gabaritCarte({
+  agent,
+  reglages,
+  impressions,
+  carte,
+  etat,
+  imprimable,
+  estAdmin,
+  annonce,
+  specimen,
+}) {
+  const nom = nomComplet(agent);
+  const libelle = etat === 'expiree' ? 'Expirée' : statutLabel(agent.statut);
+  const classeBadge = etat === 'valide' || etat === 'inconnue' ? 'valide' : etat;
+  const actions = estAdmin ? actionsAdmin(agent) : [];
+  const anneeAffichee = reglages.afficherAnnee !== false;
+  const urlAgent = `/agents/${encodeURIComponent(agent.id)}`;
+
+  const alerteAnnonce = annonce
+    ? `<div class="alerte alerte-succes" role="status">${icon('check')}<p>${escapeHtml(annonce)}</p></div>`
+    : '';
+
+  const gestionAdmin = estAdmin
+    ? `<div class="gestion-statut">
+        <h3>Gestion du statut</h3>
+        <p class="aide">Réservé à l’administrateur. Le nouveau statut s’applique immédiatement au code QR.</p>
+        <div id="erreur-statut" class="alerte alerte-erreur" role="alert" tabindex="-1" hidden></div>
+        ${
+          actions.length
+            ? `<div class="actions-carte" id="actions-statut">
+                ${actions
+                  .map(
+                    (action) =>
+                      `<button type="button" class="bouton ${action.classe}" data-statut="${action.statut}">${icon(action.icone)} ${escapeHtml(action.libelle)}</button>`
+                  )
+                  .join('')}
+              </div>`
+            : '<p class="aide">Aucune action de statut n’est possible pour une carte annulée.</p>'
+        }
+      </div>`
+    : '';
+
+  return `
+    <a class="retour" href="${urlAgent}" data-link>${icon('arrowLeft')} Fiche de l’agent</a>
+
+    <header class="entete-page">
+      <div>
+        <p class="surtitre">Carte de service</p>
+        <h1 id="titre-page" tabindex="-1">${escapeHtml(nom)}</h1>
+        <p class="entete-carte-meta">
+          <span>N° <strong>${escapeHtml(agent.numeroCarte)}</strong></span>
+          <span class="badge badge-${classeBadge}">${escapeHtml(libelle)}</span>
+        </p>
+      </div>
+    </header>
+
+    <div class="disposition-carte">
+      ${alerteAnnonce}
+
+      <section class="panneau panneau-apercu-carte" aria-labelledby="titre-apercu-carte">
+        <h2 id="titre-apercu-carte">Aperçu de la carte</h2>
+        <p class="aide">Modèle « Officiel » horizontal, format CR80 (85,6 × 54 mm), recto et verso. L’impression est lancée à l’échelle réelle via le pilote de l’imprimante.</p>
+        <div class="grille-apercus">
+          <figure class="apercu-carte">
+            <div class="carte-scene" role="group" aria-label="Recto de la carte">${carte.recto}</div>
+            <figcaption>Recto</figcaption>
+          </figure>
+          <figure class="apercu-carte">
+            <div class="carte-scene" role="group" aria-label="Verso de la carte">${carte.verso}</div>
+            <figcaption>Verso</figcaption>
+          </figure>
+        </div>
+        ${
+          specimen
+            ? '<p class="aide note-specimen">Mode émulateur : les cartes portent la mention « SPÉCIMEN » et ne doivent pas être utilisées comme cartes réelles.</p>'
+            : ''
+        }
+      </section>
+
+      <div class="grille-carte-details">
+        <section class="panneau" aria-labelledby="titre-impression">
+          <h2 id="titre-impression">Impression</h2>
+          ${contenuImpression({ agent, etat, imprimable, estAdmin })}
+          <div id="erreur-impression" class="alerte alerte-erreur" role="alert" tabindex="-1" hidden></div>
+        </section>
+
+        <section class="panneau" aria-labelledby="titre-infos-carte">
+          <h2 id="titre-infos-carte">Informations de la carte</h2>
+          <dl class="info-carte">
+            <div>
+              <dt>Numéro de carte</dt>
+              <dd>${escapeHtml(agent.numeroCarte)}</dd>
+            </div>
+            <div>
+              <dt>Statut</dt>
+              <dd><span class="badge badge-${classeBadge}">${escapeHtml(libelle)}</span></dd>
+            </div>
+            <div>
+              <dt>Délivrée le</dt>
+              <dd>${escapeHtml(formatDateFr(agent.dateDelivrance))}</dd>
+            </div>
+            <div>
+              <dt>Expire le</dt>
+              <dd>${escapeHtml(formatDateFr(agent.dateExpiration))}</dd>
+            </div>
+            <div>
+              <dt>Année académique</dt>
+              <dd>${escapeHtml(agent.anneeAcademique || '—')}${anneeAffichee ? '' : ' <span class="aide-inline">(non imprimée)</span>'}</dd>
+            </div>
+            <div>
+              <dt>Année d’engagement</dt>
+              <dd>${escapeHtml(agent.anneeEngagement ?? '—')}</dd>
+            </div>
+            <div class="info-carte-large">
+              <dt>Adresse du code QR</dt>
+              <dd><code class="url-verification">${escapeHtml(carte.url)}</code></dd>
+            </div>
+          </dl>
+          ${gestionAdmin}
+        </section>
+      </div>
+
+      <section class="panneau" aria-labelledby="titre-historique-impressions">
+        <h2 id="titre-historique-impressions">Historique des impressions</h2>
+        ${htmlHistorique(impressions)}
+      </section>
+    </div>`;
+}
+
+function contenuImpression({ agent, etat, imprimable, estAdmin }) {
+  if (!imprimable) {
+    const alerte = alerteStatut({ agent, etat, estAdmin });
+    return `<div class="alerte alerte-${alerte.type}">${icon(alerte.icone)}<p>${escapeHtml(alerte.texte)}</p></div>`;
+  }
+
+  return `
+    <p>${
+      agent.statut === 'imprimee'
+        ? 'Cette carte a déjà été imprimée. Réimprimez-la si nécessaire : le numéro et le code QR restent identiques.'
+        : 'La carte est validée. Imprimez le recto, retirez et retournez la carte, puis imprimez le verso.'
+    }</p>
+    <ol class="etapes-impression">
+      <li class="etape-impression">
+        <span class="etape-numero" aria-hidden="true">1</span>
+        <div class="etape-contenu">
+          <h3>Recto</h3>
+          <p>Lancez l’impression du recto sur la carte CR80.</p>
+          <button type="button" id="imprimer-recto" class="bouton bouton-principal" data-face="recto">
+            ${icon('printer')} Imprimer le recto
+          </button>
+        </div>
+      </li>
+      <li class="etape-impression">
+        <span class="etape-numero" aria-hidden="true">2</span>
+        <div class="etape-contenu">
+          <h3>Verso</h3>
+          <p>Retirez la carte, retournez-la et replacez-la dans le bac, puis lancez le verso.</p>
+          <button type="button" id="imprimer-verso" class="bouton bouton-secondaire" data-face="verso">
+            ${icon('printer')} Imprimer le verso
+          </button>
+        </div>
+      </li>
+    </ol>
+    <p id="etat-impression" class="aide" aria-live="polite"></p>
+    <div class="aide-impression">
+      <p><strong>À lancer depuis l’ordinateur relié à l’imprimante Evolis Primacy.</strong></p>
+      <p><strong>Boîte d’impression :</strong> format CR80 85,6 × 54 mm, marges « aucune », échelle 100 %, graphiques d’arrière-plan activés, en-têtes et pieds de page désactivés.</p>
+    </div>`;
+}
+
+function alerteStatut({ agent, etat, estAdmin }) {
+  if (etat === 'brouillon') {
+    return {
+      type: 'avertissement',
+      icone: 'alert',
+      texte: estAdmin
+        ? 'Carte en brouillon : validez-la pour permettre son impression.'
+        : 'Carte en brouillon : elle doit être validée par l’administrateur avant impression.',
+    };
+  }
+  if (etat === 'expiree') {
+    return {
+      type: 'avertissement',
+      icone: 'alert',
+      texte: `Carte expirée le ${formatDateFr(agent.dateExpiration)} : elle n’est plus valide et ne peut plus être imprimée. Mettez à jour la date de délivrance de la fiche ou créez une nouvelle carte.`,
+    };
+  }
+  if (etat === 'suspendue') {
+    return {
+      type: 'erreur',
+      icone: 'pause',
+      texte:
+        'Carte suspendue : le code QR est désactivé et l’impression est bloquée. L’administrateur peut la réactiver.',
+    };
+  }
+  if (etat === 'perdue') {
+    return {
+      type: 'erreur',
+      icone: 'alert',
+      texte: 'Carte déclarée perdue : le code QR est désactivé.',
+    };
+  }
+  if (etat === 'annulee') {
+    return {
+      type: 'erreur',
+      icone: 'ban',
+      texte: 'Carte annulée : le code QR est désactivé.',
+    };
+  }
+  return {
+    type: 'avertissement',
+    icone: 'alert',
+    texte: 'Cette carte ne peut pas être imprimée dans son état actuel.',
+  };
+}
+
+function actionsAdmin(agent) {
+  const actions = [];
+  if (transitionAdminAutorisee(agent.statut, 'validee')) {
+    const reactivation = agent.statut === 'suspendue';
+    actions.push({
+      statut: 'validee',
+      libelle: reactivation ? 'Réactiver la carte' : 'Valider la carte',
+      classe: 'bouton-principal',
+      icone: reactivation ? 'play' : 'check',
+    });
+  }
+  if (transitionAdminAutorisee(agent.statut, 'suspendue')) {
+    actions.push({
+      statut: 'suspendue',
+      libelle: 'Suspendre la carte',
+      classe: 'bouton-secondaire',
+      icone: 'pause',
+    });
+  }
+  if (transitionAdminAutorisee(agent.statut, 'perdue')) {
+    actions.push({
+      statut: 'perdue',
+      libelle: 'Déclarer perdue',
+      classe: 'bouton-secondaire',
+      icone: 'alert',
+    });
+  }
+  if (transitionAdminAutorisee(agent.statut, 'annulee')) {
+    actions.push({
+      statut: 'annulee',
+      libelle: 'Annuler la carte',
+      classe: 'bouton-danger',
+      icone: 'ban',
+    });
+  }
+  return actions;
+}
+
+function htmlHistorique(impressions) {
+  if (!impressions.length) {
+    return '<p class="aide">Aucune impression enregistrée pour cette carte.</p>';
+  }
+  const rectos = impressions.filter((impression) => impression.face === 'recto').length;
+  const versos = impressions.filter((impression) => impression.face === 'verso').length;
+  const pluriel = (nombre, mot) => `${nombre} ${mot}${nombre > 1 ? 's' : ''}`;
+  return `
+    <p class="aide">${pluriel(rectos, 'recto')} · ${pluriel(versos, 'verso')} enregistré${impressions.length > 1 ? 's' : ''}.</p>
+    <ol class="liste-impressions">
+      ${impressions
+        .map((impression) => {
+          const face = impression.face === 'verso' ? 'Verso' : 'Recto';
+          const date = formatDateHeureFr(impression.date) || 'Date inconnue';
+          const acteur =
+            impression.acteurNom ||
+            (impression.acteur ? `${impression.acteur.slice(0, 8)}…` : '—');
+          return `
+            <li class="entree-impression">
+              <span class="badge-face">${face}</span>
+              <span class="entree-impression-details">${escapeHtml(date)} · Compte : ${escapeHtml(acteur)}</span>
+            </li>`;
+        })
+        .join('')}
+    </ol>`;
+}
+
+function confirmationPour(actuel, nouveau) {
+  if (nouveau === 'validee') {
+    if (actuel === 'suspendue') {
+      return {
+        titre: 'Réactiver la carte ?',
+        texte:
+          'La carte redeviendra valide immédiatement sur la page publique de vérification. Le code QR reste inchangé.',
+        bouton: 'Réactiver la carte',
+        danger: false,
+      };
+    }
+    return {
+      titre: 'Valider la carte ?',
+      texte: 'La carte deviendra valide et pourra être imprimée. Le code QR reste inchangé.',
+      bouton: 'Valider la carte',
+      danger: false,
+    };
+  }
+  if (nouveau === 'suspendue') {
+    return {
+      titre: 'Suspendre la carte ?',
+      texte:
+        'Le code QR indiquera immédiatement que la carte n’est pas valide. Vous pourrez la réactiver plus tard.',
+      bouton: 'Suspendre la carte',
+      danger: true,
+    };
+  }
+  if (nouveau === 'perdue') {
+    return {
+      titre: 'Déclarer la carte perdue ?',
+      texte:
+        'La carte sera signalée comme perdue et son code QR ne sera plus valide. La carte pourra ensuite seulement être annulée.',
+      bouton: 'Déclarer perdue',
+      danger: true,
+    };
+  }
+  return {
+    titre: 'Annuler la carte ?',
+    texte:
+      'La carte sera définitivement annulée et son code QR désactivé. Cette action est irréversible.',
+    bouton: 'Annuler la carte',
+    danger: true,
+  };
+}
+
+function messageStatutChange(ancien, nouveau) {
+  if (nouveau === 'validee') {
+    return ancien === 'suspendue'
+      ? 'Carte réactivée : elle est de nouveau valide.'
+      : 'Carte validée : elle peut être imprimée.';
+  }
+  if (nouveau === 'suspendue') return 'Carte suspendue : le code QR n’est plus valide.';
+  if (nouveau === 'perdue') return 'Carte déclarée perdue : le code QR n’est plus valide.';
+  return 'Carte annulée : le code QR est désactivé.';
+}
+
+function demanderConfirmation({ titre, texte, bouton, danger = false }) {
+  return new Promise((resolve) => {
+    const dialogue = document.createElement('dialog');
+    dialogue.className = 'dialogue-confirmation';
+    dialogue.setAttribute('aria-labelledby', 'dialogue-titre');
+    dialogue.innerHTML = `
+      <form method="dialog" class="dialogue-contenu">
+        <h2 id="dialogue-titre">${escapeHtml(titre)}</h2>
+        <p>${escapeHtml(texte)}</p>
+        <div class="dialogue-actions">
+          <button type="submit" value="annuler" class="bouton bouton-secondaire">Annuler</button>
+          <button type="submit" value="confirmer" class="bouton ${danger ? 'bouton-danger-solide' : 'bouton-principal'}">${escapeHtml(bouton)}</button>
+        </div>
+      </form>`;
+
+    let termine = false;
+    const terminer = (valeur) => {
+      if (termine) return;
+      termine = true;
+      resolve(valeur);
+      dialogue.remove();
+    };
+
+    dialogue.addEventListener('close', () => terminer(dialogue.returnValue === 'confirmer'));
+    dialogue.addEventListener('cancel', (evenement) => {
+      evenement.preventDefault();
+      dialogue.close('annuler');
+    });
+    document.body.appendChild(dialogue);
+
+    if (typeof dialogue.showModal === 'function') {
+      dialogue.showModal();
+    } else {
+      terminer(window.confirm(`${titre}\n\n${texte}`));
+    }
+  });
+}
+
+function afficherErreur(zone, message) {
+  if (!zone) return;
+  zone.textContent = message;
+  zone.hidden = false;
+  if (typeof zone.focus === 'function') zone.focus();
+}
+
+function panneauIntrouvable() {
+  return `
+    <a class="retour" href="/agents" data-link>${icon('arrowLeft')} Fiches des agents</a>
+    <div class="panneau panneau-vide">
+      <span class="pastille-icone pastille-grande">${icon('alert')}</span>
+      <h1 id="titre-page" tabindex="-1">Fiche introuvable</h1>
+      <p>Cette fiche n’existe pas ou a été supprimée.</p>
+      <a class="bouton bouton-secondaire" href="/agents" data-link>Retour à la liste</a>
+    </div>`;
+}
+
+function messageErreurChargement(erreur) {
+  if (erreur?.code === 'permission-denied') return 'Votre compte n’a pas accès à cette fiche.';
+  if (erreur?.code === 'unavailable' || erreur?.code === 'deadline-exceeded') {
+    return 'Connexion au serveur impossible. Vérifiez votre accès à Internet puis réessayez.';
+  }
+  return 'Une erreur est survenue. Réessayez dans un instant.';
+}
+
+function panneauErreurChargement(erreur) {
+  return `
+    <a class="retour" href="/agents" data-link>${icon('arrowLeft')} Fiches des agents</a>
+    <div class="panneau panneau-vide">
+      <span class="pastille-icone pastille-grande">${icon('alert')}</span>
+      <h1 id="titre-page" tabindex="-1">Impossible de charger la carte</h1>
+      <p>${escapeHtml(messageErreurChargement(erreur))}</p>
+      <a class="bouton bouton-secondaire" href="/agents" data-link>Retour à la liste</a>
+    </div>`;
+}

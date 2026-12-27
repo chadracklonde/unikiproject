@@ -110,6 +110,18 @@ async function semer(chemin, donnees) {
   });
 }
 
+function impressionValide(extra = {}) {
+  return {
+    acteur: 'saisie1',
+    acteurNom: 'saisie',
+    date: serverTimestamp(),
+    face: 'recto',
+    numeroCarte: 'UNIKI-2026-00001',
+    verificationId: VERIF_ID,
+    ...extra
+  };
+}
+
 function journalValide(extra = {}) {
   return {
     acteur: 'saisie1',
@@ -327,6 +339,79 @@ test('cycle : un brouillon ne peut pas redevenir brouillon après validation', a
       modifiePar: 'admin1',
       modifieLe: serverTimestamp()
     })
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* Historique des impressions                                          */
+/* ------------------------------------------------------------------ */
+
+test('impressions : ajout seul par le personnel, lecture par le personnel', async () => {
+  await semer('agents/agent-1', fiche({ creeLe: new Date(), modifieLe: new Date() }));
+  const dbSaisie = saisie();
+
+  await assertSucceeds(
+    setDoc(doc(dbSaisie, 'agents/agent-1/impressions/i1'), impressionValide())
+  );
+  await assertSucceeds(
+    setDoc(
+      doc(dbSaisie, 'agents/agent-1/impressions/i2'),
+      impressionValide({ face: 'verso' })
+    )
+  );
+  await assertFails(
+    setDoc(
+      doc(dbSaisie, 'agents/agent-1/impressions/i3'),
+      impressionValide({ acteur: 'admin1' })
+    )
+  );
+  await assertFails(
+    setDoc(
+      doc(dbSaisie, 'agents/agent-1/impressions/i4'),
+      impressionValide({ face: 'tranche' })
+    )
+  );
+  await assertFails(
+    setDoc(
+      doc(dbSaisie, 'agents/agent-1/impressions/i5'),
+      impressionValide({ enTrop: 'x' })
+    )
+  );
+  await assertFails(
+    setDoc(
+      doc(dbSaisie, 'agents/agent-1/impressions/i6'),
+      impressionValide({ acteurNom: '' })
+    )
+  );
+  await assertFails(
+    setDoc(
+      doc(dbSaisie, 'agents/agent-1/impressions/i7'),
+      impressionValide({ numeroCarte: 'X' })
+    )
+  );
+
+  const dbAdmin = admin();
+  await assertSucceeds(getDocs(collection(dbAdmin, 'agents/agent-1/impressions')));
+  await assertSucceeds(getDoc(doc(dbSaisie, 'agents/agent-1/impressions/i1')));
+  await assertSucceeds(
+    setDoc(
+      doc(dbAdmin, 'agents/agent-1/impressions/i8'),
+      impressionValide({ acteur: 'admin1', acteurNom: 'admin' })
+    )
+  );
+  await assertFails(
+    updateDoc(doc(dbAdmin, 'agents/agent-1/impressions/i1'), { face: 'verso' })
+  );
+  await assertFails(deleteDoc(doc(dbAdmin, 'agents/agent-1/impressions/i1')));
+
+  const dbAnonyme = anonyme();
+  await assertFails(getDoc(doc(dbAnonyme, 'agents/agent-1/impressions/i1')));
+  await assertFails(getDocs(collection(dbAnonyme, 'agents/agent-1/impressions')));
+  await assertFails(
+    setDoc(
+      doc(dbAnonyme, 'agents/agent-1/impressions/i9'),
+      impressionValide({ acteur: 'anonyme' })
+    )
   );
 });
 
