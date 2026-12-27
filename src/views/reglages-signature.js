@@ -45,6 +45,7 @@ export async function monterBlocSignature(racine) {
       <div class="images-signature"></div>
       <p class="message-erreur" role="alert" data-erreur hidden></p>
       <p class="alerte alerte-succes" role="status" data-succes hidden></p>
+      <p class="alerte alerte-avertissement" role="status" data-attente hidden>Modification non enregistrée : les cartes s’impriment encore avec l’ancien réglage.</p>
       <div class="actions-formulaire">
         <button type="button" class="bouton bouton-principal" data-enregistrer>Enregistrer la signature</button>
       </div>`;
@@ -53,6 +54,11 @@ export async function monterBlocSignature(racine) {
     const erreur = bloc.querySelector('[data-erreur]');
     const succes = bloc.querySelector('[data-succes]');
     const bouton = bloc.querySelector('[data-enregistrer]');
+
+    const attente = bloc.querySelector('[data-attente]');
+    const modifier = () => {
+      attente.hidden = false;
+    };
 
     const signaler = (message) => {
       erreur.textContent = message;
@@ -85,6 +91,7 @@ export async function monterBlocSignature(racine) {
       radio.checked = radio.value === etat.mode;
       radio.addEventListener('change', () => {
         etat.mode = radio.value;
+        modifier();
         signaler('');
         dessiner();
       });
@@ -98,6 +105,7 @@ export async function monterBlocSignature(racine) {
       bouton.disabled = true;
       try {
         etat[champ] = await preparerImageSignature(fichier);
+        modifier();
         dessiner();
       } catch (probleme) {
         // L’image déjà en place est conservée.
@@ -112,6 +120,7 @@ export async function monterBlocSignature(racine) {
       const champ = evenement.target.closest('[data-retirer]')?.dataset.retirer;
       if (!champ) return;
       etat[champ] = '';
+      modifier();
       signaler('');
       dessiner();
     });
@@ -123,6 +132,7 @@ export async function monterBlocSignature(racine) {
         const utilisateur = getAuthState().user;
         if (!utilisateur) throw new Error('Votre session a expiré. Reconnectez-vous.');
         await enregistrerSignature(etat, utilisateur.uid);
+        attente.hidden = true;
         succes.textContent = 'Signature enregistrée.';
         succes.hidden = false;
       } catch (probleme) {

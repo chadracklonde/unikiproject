@@ -2143,7 +2143,8 @@ p {
   gap: 12px;
   flex: 1;
   min-width: 0;
-  height: 212px;
+  height: 246px;
+  margin-bottom: -34px;
 }
 
 .carte-officielle .carte-numero {
