@@ -15,9 +15,12 @@ Référence : docs/cahier-des-charges.md, docs/maquette-carte-officiel.png, docs
 
 ## Données
 - `agents/{id}` (privé) : nom, dateNaissance, adresse, fonction, grade, service, categorie, matricule, numeroCarte, anneeEngagement, emailPro, consentementEmail, dateDelivrance, dateExpiration, verificationId.
-- `verifications/{verificationId}` (public, lecture par identifiant seulement) : photoUrl, nom, matricule, fonction, grade, service, categorie, numeroCarte, anneeAcademique, anneeEngagement, emailPro (si accord), dateDelivrance, dateExpiration, statut, nomRecteur. JAMAIS adresse ni date de naissance.
+- `verifications/{verificationId}` (public, lecture par identifiant seulement) : agentId, photoUrl, nom, matricule, fonction, grade, service, categorie, numeroCarte, anneeAcademique, anneeEngagement, emailPro (si accord), dateDelivrance, dateExpiration, statut, nomRecteur. JAMAIS adresse ni date de naissance.
 - `reglages/general` : dureeValidite, afficherAnnee, nomRecteur, adresses, siteWeb, adresseVerification.
-- `journal/{id}` : acteur, action, agentId, date. Ajout seulement.
+- `modifications/{agentId}` (privé) : correction en attente d'une carte déjà imprimée ; approuvée par l'administrateur, appliquée à la confirmation de l'impression.
+- `signature/recteur` (privé) : images de la signature et du sceau.
+- `journal/{id}` : acteur, action, agentId, date, detail. Ajout seulement.
+- Chaque réimpression du recto crée un nouveau code QR ; la page publique doit refléter la fiche (voir `firestore.rules`).
 
 ## À confirmer avant impression réelle
 - Adresse définitive du code QR (ex. carte.univ-kindu.ac.cd).

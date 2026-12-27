@@ -2961,3 +2961,7 @@ p {
     transform: none;
   }
 }
+
+.commandes-signature {
+  display: contents;
+}

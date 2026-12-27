@@ -36,6 +36,7 @@ export async function monterBlocSignature(racine) {
 
   const afficher = (etat) => {
     bloc.innerHTML = `${titre}
+      <fieldset class="commandes-signature">
       <p class="aide">Accord écrit du Recteur requis. Signez ou cachetez une feuille blanche bien éclairée, puis scannez-la ou photographiez-la (PNG ou JPEG). Le fond clair sera effacé.</p>
       <fieldset class="choix-signature">
         <legend>Images fournies</legend>
@@ -48,12 +49,17 @@ export async function monterBlocSignature(racine) {
       <p class="alerte alerte-avertissement" role="status" data-attente hidden>Modification non enregistrée : les cartes s’impriment encore avec l’ancien réglage.</p>
       <div class="actions-formulaire">
         <button type="button" class="bouton bouton-principal" data-enregistrer>Enregistrer la signature</button>
-      </div>`;
+      </div>
+      </fieldset>`;
 
     const zone = bloc.querySelector('.images-signature');
     const erreur = bloc.querySelector('[data-erreur]');
     const succes = bloc.querySelector('[data-succes]');
     const bouton = bloc.querySelector('[data-enregistrer]');
+    // Pendant un import ou un enregistrement, tout le bloc est inactif.
+    const occuper = (occupe) => {
+      bloc.querySelector('.commandes-signature').disabled = occupe;
+    };
 
     const attente = bloc.querySelector('[data-attente]');
     const modifier = () => {
@@ -102,7 +108,7 @@ export async function monterBlocSignature(racine) {
       const fichier = evenement.target.files?.[0];
       if (!champ || !fichier) return;
       signaler('');
-      bouton.disabled = true;
+      occuper(true);
       try {
         etat[champ] = await preparerImageSignature(fichier);
         modifier();
@@ -112,7 +118,7 @@ export async function monterBlocSignature(racine) {
         evenement.target.value = '';
         signaler(probleme?.message || 'Image illisible.');
       } finally {
-        bouton.disabled = false;
+        occuper(false);
       }
     });
 
@@ -127,7 +133,7 @@ export async function monterBlocSignature(racine) {
 
     bouton.addEventListener('click', async () => {
       signaler('');
-      bouton.disabled = true;
+      occuper(true);
       try {
         const utilisateur = getAuthState().user;
         if (!utilisateur) throw new Error('Votre session a expiré. Reconnectez-vous.');
@@ -142,7 +148,7 @@ export async function monterBlocSignature(racine) {
             : probleme?.message || 'L’enregistrement a échoué. Réessayez.'
         );
       } finally {
-        bouton.disabled = false;
+        occuper(false);
       }
     });
 

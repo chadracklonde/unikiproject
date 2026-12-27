@@ -92,7 +92,7 @@ function gabarit(reglages) {
           <div class="champ champ-plein">
             <label for="nomRecteur">Nom du Recteur <span class="facultatif">(à renseigner avant impression)</span></label>
             <input id="nomRecteur" name="nomRecteur" type="text" maxlength="120" autocomplete="off" value="${escapeHtml(valeur.nomRecteur)}" placeholder="Ex. : Prof. …" aria-describedby="nomRecteur-aide nomRecteur-erreur" />
-            <p id="nomRecteur-aide" class="aide">Nom imprimé sous la signature du Recteur et affiché sur la page de vérification des nouvelles cartes.</p>
+            <p id="nomRecteur-aide" class="aide">Nom imprimé sous la signature du Recteur et affiché sur la page de vérification. Une carte réimprimée prend le nom en vigueur.</p>
             <p id="nomRecteur-erreur" class="message-erreur" role="alert" hidden></p>
           </div>
           <div class="champ champ-plein">

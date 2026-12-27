@@ -79,7 +79,7 @@ function elementEntree(entree) {
   return `
     <li class="entree-journal">
       <div class="entree-journal-corps">
-        <p class="entree-journal-titre">${escapeHtml(libelleAction(entree.action))}</p>
+        <p class="entree-journal-titre">${escapeHtml(libelleAction(entree.action))}${entree.detail ? ` — ${escapeHtml(entree.detail)}` : ''}</p>
         <p class="entree-journal-meta">
           <span>${fiche}</span>
           <span>Compte : ${escapeHtml(acteur)}…</span>

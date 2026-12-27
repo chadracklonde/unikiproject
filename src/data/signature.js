@@ -13,7 +13,15 @@ export async function chargerSignature() {
   return { mode, signature, sceau, combinee };
 }
 
+const LIBELLES = { mode: 'choix', signature: 'signature', sceau: 'sceau', combinee: 'image unique' };
+
 export async function enregistrerSignature({ mode, signature, sceau, combinee }, uid) {
+  const avant = await chargerSignature();
+  const apres = { mode, signature, sceau, combinee };
+  const detail = Object.keys(LIBELLES)
+    .filter((champ) => avant[champ] !== apres[champ])
+    .map((champ) => LIBELLES[champ])
+    .join(', ');
   const lot = writeBatch(db);
   lot.set(refSignature(), {
     mode,
@@ -27,6 +35,7 @@ export async function enregistrerSignature({ mode, signature, sceau, combinee },
     acteur: uid,
     action: 'modification_signature',
     agentId: null,
+    detail,
     date: serverTimestamp(),
   });
   await lot.commit();

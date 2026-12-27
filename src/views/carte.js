@@ -86,6 +86,7 @@ async function monterCarte({ id, annonce = null }) {
   const etat = cardState(aImprimer);
   const imprimable = carteImprimable(aImprimer);
 
+  const manquantes = imagesManquantes(signature);
   racine.innerHTML = gabaritCarte({
     agent,
     reglages,
@@ -96,11 +97,15 @@ async function monterCarte({ id, annonce = null }) {
     estAdmin,
     annonce,
     specimen: emulatorMode,
-    manquantes: imagesManquantes(signature),
+    manquantes,
     modification,
   });
   ajusterCartes(racine);
   ajusterApercus(racine);
+  const champs = racine.querySelector('.carte-recto .carte-champs');
+  if (champs && champs.scrollHeight > champs.clientHeight + 1) {
+    racine.querySelector('[data-depassement]').hidden = false;
+  }
   if (annonce) window.scrollTo({ top: 0, behavior: 'auto' });
 
   /* --------------------------- Impression --------------------------- */
@@ -142,6 +147,15 @@ async function monterCarte({ id, annonce = null }) {
         chargerSignature(),
       ]);
       if (!frais) throw new Error('Fiche introuvable.');
+      // Une image retirée depuis l’ouverture de la page : on prévient avant d’imprimer.
+      const nouvellesManquantes = imagesManquantes(signatureActuelle);
+      if (face === 'recto' && String(nouvellesManquantes) !== String(manquantes)) {
+        await monterCarte({
+          id: agent.id,
+          annonce: 'La signature ou le sceau a changé : vérifiez l’aperçu, puis relancez l’impression.',
+        });
+        return;
+      }
       const fiche = ficheAImprimer(frais, attente);
       // Une carte déjà imprimée reçoit un nouveau code à chaque recto.
       const code =
@@ -440,6 +454,7 @@ function gabaritCarte({
       }
 
       ${htmlModification({ agent, modification, estAdmin })}
+      <div class="alerte alerte-avertissement" role="status" data-depassement hidden>${icon('alert')}<p>Un texte dépasse de la carte : raccourcissez la fiche.</p></div>
 
       <section class="panneau panneau-apercu-carte" aria-labelledby="titre-apercu-carte">
         <h2 id="titre-apercu-carte">Aperçu de la carte</h2>

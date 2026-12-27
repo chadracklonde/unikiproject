@@ -33,6 +33,7 @@ export async function listerJournal(maximum = 100) {
       acteur: data.acteur || '',
       action: data.action || '',
       agentId: data.agentId || null,
+      detail: data.detail || '',
       date: data.date && typeof data.date.toDate === 'function' ? data.date.toDate() : null,
     };
   });
