@@ -29,17 +29,43 @@ export async function genererQrSvg(url) {
  * Prépare le recto et le verso de la carte d’un agent.
  * Le code QR ne contient que l’adresse publique de vérification.
  */
-export async function preparerCarte(agent, reglages, { specimen = false } = {}) {
+export async function preparerCarte(agent, reglages, { specimen = false, signature = null } = {}) {
   const url = verificationUrl(reglages?.adresseVerification, agent.verificationId);
   const qrSvg = await genererQrSvg(url);
   return {
     url,
-    recto: htmlRecto(agent, reglages, qrSvg, specimen),
+    recto: htmlRecto(agent, reglages, qrSvg, specimen, signature),
     verso: htmlVerso(specimen),
   };
 }
 
-function htmlRecto(agent, reglages, qrSvg, specimen) {
+// Seules des images intégrées sont dessinées (le SVG sert à la page de test).
+const IMAGE_INTEGREE = /^data:image\/(png|svg\+xml)[;,]/;
+
+function htmlImage(source, classe, texte) {
+  if (!IMAGE_INTEGREE.test(source || '')) return '';
+  return `<img class="${classe}" src="${escapeHtml(source)}" alt="${texte}" />`;
+}
+
+function htmlSignature(signature, nomRecteur) {
+  const images =
+    signature?.mode === 'une'
+      ? htmlImage(signature.combinee, 'carte-image-combinee', 'Signature et sceau du Recteur')
+      : htmlImage(signature?.signature, 'carte-image-signature', 'Signature du Recteur') +
+        htmlImage(signature?.sceau, 'carte-image-sceau', 'Sceau');
+  const nom = String(nomRecteur || '').trim();
+
+  return `
+          <div class="carte-signature">
+            <p>Le Recteur</p>
+            <div class="carte-signature-zone">${
+              images || '<div class="carte-signature-trait" aria-hidden="true"></div>'
+            }</div>
+            ${nom ? `<p class="carte-signature-nom">${escapeHtml(nom)}</p>` : ''}
+          </div>`;
+}
+
+function htmlRecto(agent, reglages, qrSvg, specimen, signature) {
   const nom = nomComplet(agent);
   const annee = agent.anneeAcademique || anneeAcademique(agent.dateDelivrance);
   const afficherAnnee = reglages?.afficherAnnee !== false;
@@ -77,10 +103,7 @@ function htmlRecto(agent, reglages, qrSvg, specimen) {
           <div class="carte-qr-code" role="img" aria-label="Code QR de vérification de la carte">
             ${qrSvg}
           </div>
-          <div class="carte-signature">
-            <p>Le Recteur</p>
-            <div class="carte-signature-trait" aria-hidden="true"></div>
-          </div>
+          ${htmlSignature(signature, reglages?.nomRecteur)}
         </div>
       </div>
 
@@ -114,6 +137,17 @@ export function ajusterCartes(racine = document) {
         taille -= 0.5;
         champs.style.fontSize = `${taille}px`;
         champs.style.lineHeight = `${Math.round((taille * 22) / 17 * 10) / 10}px`;
+      }
+    }
+    const signataire = carte.querySelector('.carte-signature-nom');
+    if (signataire) {
+      signataire.style.fontSize = '';
+      signataire.style.lineHeight = '';
+      let taille = 11;
+      while (taille > 7 && signataire.scrollHeight > signataire.clientHeight + 1) {
+        taille -= 0.5;
+        signataire.style.fontSize = `${taille}px`;
+        signataire.style.lineHeight = `${taille + 1}px`;
       }
     }
     const numero = carte.querySelector('.carte-numero');

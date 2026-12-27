@@ -365,6 +365,16 @@ export const REGLAGES_DEFAUT = {
 // Une chaîne vide signifie qu’aucune image n’est importée.
 export const SIGNATURE_VIDE = { mode: 'deux', signature: '', sceau: '', combinee: '' };
 
+// Images attendues par le choix en cours et pas encore importées.
+export function imagesManquantes(signature) {
+  const s = signature || SIGNATURE_VIDE;
+  const attendues =
+    s.mode === 'une'
+      ? [['combinee', 'image signée et cachetée']]
+      : [['signature', 'signature'], ['sceau', 'sceau']];
+  return attendues.filter(([champ]) => !s[champ]).map(([, libelle]) => libelle);
+}
+
 function urlValide(valeur, { httpsSeulement = false } = {}) {
   try {
     const url = new URL(valeur);

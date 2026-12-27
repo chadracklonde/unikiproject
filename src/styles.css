@@ -2141,11 +2141,11 @@ p {
 .carte-officielle .carte-qr {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   flex: none;
   align-items: center;
   justify-content: flex-end;
-  width: 104px;
+  width: 144px;
   margin-bottom: -36px;
 }
 
@@ -2163,7 +2163,7 @@ p {
 }
 
 .carte-officielle .carte-signature {
-  width: 104px;
+  width: 144px;
   color: #14202e;
   font-size: 13px;
   line-height: 18px;
@@ -2174,9 +2174,51 @@ p {
   margin: 0;
 }
 
+.carte-officielle .carte-signature-zone {
+  position: relative;
+  height: 87px;
+}
+
 .carte-officielle .carte-signature-trait {
+  width: 104px;
   height: 32px;
+  margin: 0 auto;
   border-bottom: 1px solid #4a5a6e;
+}
+
+.carte-officielle .carte-signature-zone img {
+  position: absolute;
+  object-fit: contain;
+}
+
+.carte-officielle .carte-image-signature {
+  top: 10px;
+  right: 0;
+  width: 112px;
+  height: 66px;
+}
+
+.carte-officielle .carte-image-sceau {
+  top: 0;
+  left: 0;
+  width: 87px;
+  height: 87px;
+}
+
+.carte-officielle .carte-image-combinee {
+  top: 0;
+  left: 0;
+  width: 144px;
+  height: 87px;
+}
+
+.carte-officielle .carte-signature p.carte-signature-nom {
+  max-height: 36px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 12px;
 }
 
 .carte-officielle .carte-annee {

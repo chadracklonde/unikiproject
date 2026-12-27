@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { genererQrSvg, preparerCarte } from '../src/card.js';
+import { imagesManquantes } from '../src/model.js';
 
 const AGENT = {
   nom: 'KASONGO',
@@ -86,4 +87,42 @@ test('verso : identique pour toutes les cartes', async () => {
   assert.equal(carte.verso.includes('SPÉCIMEN'), false);
   const specimen = await preparerCarte(AGENT, REGLAGES, { specimen: true });
   assert.ok(specimen.verso.includes('SPÉCIMEN'));
+});
+
+const PNG = (nom) => `data:image/png;base64,${nom}AAAA`;
+const SIGNATURE = { mode: 'deux', signature: PNG('sig'), sceau: PNG('sce'), combinee: PNG('com') };
+
+test('recto : deux images, ou une seule, selon le choix', async () => {
+  const deux = await preparerCarte(AGENT, REGLAGES, { signature: SIGNATURE });
+  assert.ok(deux.recto.includes(SIGNATURE.signature));
+  assert.ok(deux.recto.includes(SIGNATURE.sceau));
+  assert.equal(deux.recto.includes(SIGNATURE.combinee), false);
+  assert.equal(deux.verso.includes('data:image'), false);
+
+  const une = await preparerCarte(AGENT, REGLAGES, { signature: { ...SIGNATURE, mode: 'une' } });
+  assert.ok(une.recto.includes(SIGNATURE.combinee));
+  assert.equal(une.recto.includes(SIGNATURE.signature), false);
+  assert.equal(une.recto.includes(SIGNATURE.sceau), false);
+});
+
+test('recto : nom du Recteur échappé, images absentes ou suspectes ignorées', async () => {
+  const carte = await preparerCarte(AGENT, { ...REGLAGES, nomRecteur: 'Prof. <Essai>' });
+  assert.ok(carte.recto.includes('Prof. &lt;Essai&gt;'));
+  assert.ok(carte.recto.includes('Le Recteur'));
+  assert.equal(carte.recto.includes('carte-image-signature'), false);
+
+  const suspecte = await preparerCarte(AGENT, REGLAGES, {
+    signature: { ...SIGNATURE, signature: 'javascript:alert(1)', sceau: '' },
+  });
+  assert.equal(suspecte.recto.includes('javascript:'), false);
+  assert.equal(suspecte.recto.includes('carte-image-signature'), false);
+});
+
+test('images manquantes selon le choix', () => {
+  assert.deepEqual(imagesManquantes(null), ['signature', 'sceau']);
+  assert.deepEqual(imagesManquantes({ ...SIGNATURE, sceau: '' }), ['sceau']);
+  assert.deepEqual(imagesManquantes(SIGNATURE), []);
+  assert.deepEqual(imagesManquantes({ ...SIGNATURE, mode: 'une', combinee: '' }), [
+    'image signée et cachetée',
+  ]);
 });
