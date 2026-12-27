@@ -13,10 +13,23 @@ Avant tout déploiement : ce qu'une carte affiche doit venir d'une fiche approuv
 
 ## Partie 1 : protections
 - La page publique d'une carte doit correspondre à la fiche de l'agent (identité, poste, photo, numéro, dates, statut) et au nom du Recteur des réglages.
-- Une modification par `saisie` d'une information imprimée ou publiée sur une carte validée ou imprimée la remet en « brouillon ». L'administrateur la revalide.
-- Conséquence : pendant cette attente, la page publique affiche « Non valide ».
-- Les photos publiques ne peuvent plus être écrasées. Seul l'administrateur les supprime ; une ancienne photo remplacée par `saisie` reste donc stockée.
+- Les informations modifiables par `saisie` suivent la règle ci-dessous (« Modification d'une carte »).
+- Les photos publiques ne peuvent plus être écrasées. Seul l'administrateur les supprime ; la photo de la carte en circulation est conservée tant que la nouvelle carte n'est pas imprimée.
 - Journal : liste fermée d'actions, fiche existante, actions d'administration réservées à l'administrateur.
+
+## Modification d'une carte
+Règle du service numérique : une carte déjà imprimée n'est jamais désactivée tant que la nouvelle n'est pas imprimée.
+
+| Situation | Effet d'une modification |
+|---|---|
+| Carte pas encore imprimée (brouillon ou validée) | La fiche est en « brouillon » ; l'administrateur valide |
+| Carte déjà imprimée | La carte en circulation reste valide, avec les anciennes informations sur la page publique. Les nouvelles sont gardées à part, en « modification brouillon » |
+
+Pour une carte imprimée : modification brouillon, puis validation par l'administrateur, puis impression. La page publique prend les nouvelles informations seulement à ce moment.
+
+- Après la boîte d'impression, l'application demande « La carte est-elle bien sortie de l'imprimante ? ». Sans « Oui », rien ne change sur la page publique.
+- Le code QR et le numéro de carte ne changent pas : après l'impression, l'ancienne carte affiche les nouvelles informations et doit être récupérée.
+- Une suspension, une perte ou une annulation s'appliquent immédiatement, même avec une modification en attente.
 
 ## Partie 2 : points mineurs
 - Boutons inactifs pendant l'enregistrement de la signature.
@@ -32,7 +45,7 @@ Avant tout déploiement : ce qu'une carte affiche doit venir d'une fiche approuv
 - Aucun déploiement sans accord explicite.
 
 ## Non prévu
-Approche B, double authentification, import des agents depuis Excel. Une impression annulée dans la boîte de dialogue reste enregistrée : le navigateur ne signale pas l'annulation.
+Approche B, double authentification, import des agents depuis Excel.
 
 ## Vérification
 Chaque protection a un test de règles qui échoue avant la correction, puis un essai dans le navigateur avec les comptes `admin` et `saisie`.
