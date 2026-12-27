@@ -284,6 +284,36 @@ service cloud.firestore {
     }
 
     /* ------------------------------------------------------------------ */
+    /* Signature et sceau du Recteur (privé)                               */
+    /* ------------------------------------------------------------------ */
+
+    function imageSignature(image) {
+      return image is string
+        && image.size() <= 300000
+        && (image == '' || image.matches('data:image/png;base64,[A-Za-z0-9+/=]+'));
+    }
+
+    function signatureValide(d) {
+      return d.keys().hasOnly(['mode', 'signature', 'sceau', 'combinee', 'modifiePar', 'modifieLe'])
+        && d.keys().hasAll(['mode', 'signature', 'sceau', 'combinee', 'modifiePar', 'modifieLe'])
+        && d.mode in ['deux', 'une']
+        && imageSignature(d.signature)
+        && imageSignature(d.sceau)
+        && imageSignature(d.combinee)
+        && d.modifiePar == request.auth.uid
+        && d.modifieLe == request.time;
+    }
+
+    // Images gardées dans le document lui-même : aucune adresse de
+    // téléchargement. Lecture par le personnel qui imprime les cartes.
+    match /signature/recteur {
+      allow get: if staff();
+      allow list: if false;
+      allow create, update: if admin() && signatureValide(request.resource.data);
+      allow delete: if false;
+    }
+
+    /* ------------------------------------------------------------------ */
     /* Journal (ajout seul)                                                */
     /* ------------------------------------------------------------------ */
 

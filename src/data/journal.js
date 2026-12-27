@@ -13,6 +13,7 @@ const ACTIONS = {
   annulation_carte: 'Annulation d’une carte',
   carte_perdue: 'Carte déclarée perdue',
   remplacement_carte: 'Remplacement d’une carte',
+  modification_signature: 'Signature et sceau modifiés',
 };
 
 export function libelleAction(code) {

@@ -655,3 +655,34 @@ test('verrous de matricule : création et suppression par le personnel uniquemen
   );
   await assertSucceeds(deleteDoc(doc(db, 'matricules/cle-1')));
 });
+
+/* ------------------------------------------------------------------ */
+/* Signature et sceau du Recteur                                       */
+/* ------------------------------------------------------------------ */
+
+test('signature : lecture par le personnel, écriture par l’administrateur seulement', async () => {
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const document = (extra = {}) => ({
+    mode: 'deux',
+    signature: png,
+    sceau: png,
+    combinee: '',
+    modifiePar: 'admin1',
+    modifieLe: serverTimestamp(),
+    ...extra
+  });
+  const ref = (db) => doc(db, 'signature/recteur');
+
+  await assertSucceeds(setDoc(ref(admin()), document()));
+  await assertSucceeds(getDoc(ref(saisie())));
+  await assertFails(getDoc(ref(anonyme())));
+  await assertFails(setDoc(ref(anonyme()), document()));
+  await assertFails(setDoc(ref(saisie()), document({ modifiePar: 'saisie1' })));
+  await assertFails(deleteDoc(ref(admin())));
+  await assertFails(setDoc(ref(admin()), document({ mode: 'trois' })));
+  await assertFails(setDoc(ref(admin()), document({ signature: 'https://x.test/a.png' })));
+  await assertFails(
+    setDoc(ref(admin()), document({ sceau: 'data:image/png;base64,' + 'A'.repeat(300000) }))
+  );
+  await assertFails(setDoc(ref(admin()), document({ note: 'en trop' })));
+});

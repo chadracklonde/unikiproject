@@ -361,6 +361,10 @@ export const REGLAGES_DEFAUT = {
   adresseVerification: 'https://unikicartes.web.app',
 };
 
+// Signature et sceau du Recteur : « deux » images séparées ou « une » seule.
+// Une chaîne vide signifie qu’aucune image n’est importée.
+export const SIGNATURE_VIDE = { mode: 'deux', signature: '', sceau: '', combinee: '' };
+
 function urlValide(valeur, { httpsSeulement = false } = {}) {
   try {
     const url = new URL(valeur);
