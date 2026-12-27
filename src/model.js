@@ -351,6 +351,15 @@ const LIBELLES_CHAMPS = {
 
 export const CHAMPS_MODIFIABLES = Object.keys(LIBELLES_CHAMPS);
 
+// Les photos sont rangées dans la base : ce document correspond au chemin.
+export function refPhoto(chemin) {
+  const publique = /^public\/([A-Za-z0-9_-]+)\.jpg$/.exec(chemin || '');
+  if (publique) return { collection: 'photosPubliques', nom: publique[1] };
+  const originale = /^originaux\/([A-Za-z0-9_-]+)\/([A-Za-z0-9]+)\.jpg$/.exec(chemin || '');
+  if (originale) return { collection: 'photosOriginales', nom: `${originale[1]}-${originale[2]}` };
+  return null;
+}
+
 // Fiche telle qu’elle sera une fois la modification en attente appliquée.
 export function fusionner(agent, modification) {
   if (!modification) return agent;

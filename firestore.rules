@@ -465,6 +465,36 @@ service cloud.firestore {
             && existsAfter(/databases/$(database)/documents/agents/$(d.agentId)));
     }
 
+    /* ------------------------------------------------------------------ */
+    /* Photos (rangées dans la base : forfait gratuit)                     */
+    /* ------------------------------------------------------------------ */
+
+    // Nom du document : « agent-jeton ». Une photo ne se remplace jamais.
+    function photoValide(nom, d) {
+      return d.keys().hasOnly(['agentId', 'donnees', 'creePar', 'creeLe'])
+        && d.keys().hasAll(['agentId', 'donnees', 'creePar', 'creeLe'])
+        && estTexte(d.agentId, 1, 60)
+        && d.agentId.matches('^[A-Za-z0-9_-]+$')
+        && nom.matches('^' + d.agentId + '-[A-Za-z0-9]+$')
+        && d.donnees is bytes
+        && d.donnees.size() > 0 && d.donnees.size() <= 700 * 1024
+        && d.creePar == request.auth.uid
+        && d.creeLe == request.time;
+    }
+
+    // Lecture d'une photo par son nom exact, sans pouvoir lister la collection.
+    match /photosPubliques/{nom} {
+      allow get: if true;
+      allow create: if staff() && photoValide(nom, request.resource.data);
+      allow delete: if admin();
+    }
+
+    match /photosOriginales/{nom} {
+      allow get: if staff();
+      allow create: if staff() && photoValide(nom, request.resource.data);
+      allow delete: if admin();
+    }
+
     match /journal/{id} {
       allow create: if staff() && journalValide(request.resource.data);
       allow read: if admin();

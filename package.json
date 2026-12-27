@@ -8,9 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs",
-    "emulators": "firebase emulators:start --only auth,firestore,storage --project demo-uniki",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-uniki",
     "emulators:seed": "FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 node scripts/seed-emulator.mjs",
-    "test:rules": "firebase emulators:exec --only firestore,auth,storage --project demo-uniki \"node --test tests/rules/*.test.mjs\""
+    "test:rules": "firebase emulators:exec --only firestore,auth --project demo-uniki \"node --test tests/rules/*.test.mjs\""
   },
   "dependencies": {
     "firebase": "^13.5.1",

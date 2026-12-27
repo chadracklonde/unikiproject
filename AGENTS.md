@@ -9,7 +9,7 @@ Référence : docs/cahier-des-charges.md, docs/maquette-carte-officiel.png, docs
 - Tester les règles de sécurité avec les émulateurs avant tout déploiement.
 
 ## Technique
-- PWA (Vite), Firebase Auth, Firestore, Storage, Hosting.
+- PWA (Vite), Firebase Auth, Firestore, Hosting. Forfait gratuit : les photos sont dans Firestore (`photosPubliques`, `photosOriginales`), pas de Storage.
 - Connexion : nom d'utilisateur converti en `<nom>@uniki.local` (src/model.js). Inscription libre désactivée. Rôles par custom claims `role` = `admin` ou `saisie` (scripts/set-role.mjs). Mot de passe oublié : réinitialisation par l'administrateur.
 - Impression : Evolis Primacy, CR80 85,6 × 54 mm, recto puis verso (deux travaux d'impression), agent par agent (public/carte.html).
 

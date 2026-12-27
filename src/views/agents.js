@@ -1,4 +1,5 @@
 import { listerAgents } from '../data/agents.js';
+import { chargerPhotosVisibles } from '../data/photos.js';
 import { listerModifications } from '../data/modifications.js';
 import {
   CATEGORIES,
@@ -160,6 +161,7 @@ function monter() {
       <ul class="liste-agents">
         ${resultats.map((agent) => elementAgent(agent, attentes.get(agent.id))).join('')}
       </ul>`;
+    chargerPhotosVisibles(zone);
   };
 
   const charger = async () => {
@@ -201,8 +203,8 @@ function elementAgent(agent, modification) {
   const etat = cardState(agent);
   const libelle = etat === 'expiree' ? 'Expirée' : statutLabel(agent.statut);
   const classe = etat === 'valide' || etat === 'inconnue' ? 'valide' : etat;
-  const photo = agent.photoUrl
-    ? `<img class="vignette-agent" src="${escapeHtml(agent.photoUrl)}" alt="" width="46" height="59" loading="lazy" />`
+  const photo = agent.photoChemin
+    ? `<img class="vignette-agent" data-photo="${escapeHtml(agent.photoChemin)}" alt="" width="46" height="59" loading="lazy" />`
     : `<span class="vignette-agent vignette-vide" aria-hidden="true">${icon('user')}</span>`;
 
   return `

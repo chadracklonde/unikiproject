@@ -12,7 +12,7 @@ import {
   remplacerCarte,
 } from '../data/cartes.js';
 import { chargerSignature } from '../data/signature.js';
-import { urlPhoto } from '../data/photos.js';
+import { chargerPhotosVisibles } from '../data/photos.js';
 import {
   abandonnerModification,
   chargerModification,
@@ -162,6 +162,9 @@ async function monterCarte({ id, annonce = null }) {
       const fiche = ficheAImprimer(frais, attente);
       // Suspendue, perdue ou revenue en brouillon entre-temps : rien ne sort.
       verifierImprimable(frais, fiche);
+      if (face === 'recto' && !fiche.photoUrl) {
+        throw new Error('La photo de l’agent n’a pas pu être chargée. Vérifiez votre connexion puis réessayez.');
+      }
       // Une carte déjà imprimée reçoit un nouveau code à chaque recto.
       const code =
         face === 'recto' && frais.carteImprimee ? newVerificationId() : frais.verificationId;
@@ -582,7 +585,7 @@ function htmlModification({ agent, modification, estAdmin }) {
   const lignes = differences(agent, modification).map(({ champ, libelle, avant, apres }) => {
     const montrer = (valeur) =>
       champ === 'photoChemin'
-        ? `<img class="vignette-agent" src="${escapeHtml(urlPhoto(valeur))}" alt="" width="46" height="59" />`
+        ? `<img class="vignette-agent" data-photo="${escapeHtml(valeur)}" alt="" width="46" height="59" />`
         : escapeHtml(valeurLisible(champ, valeur));
     return `<li><strong>${escapeHtml(libelle)}</strong> : ${montrer(avant)} → ${montrer(apres)}</li>`;
   });

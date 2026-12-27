@@ -3,6 +3,7 @@ import { chargerReglages, enregistrerReglages } from '../data/reglages.js';
 import { REGLAGES_DEFAUT, validerReglages, verificationUrl } from '../model.js';
 import { escapeHtml, icon } from '../ui.js';
 import { monterBlocSignature } from './reglages-signature.js';
+import { monterBlocSauvegarde } from './reglages-sauvegarde.js';
 
 export function vueReglages() {
   return {
@@ -39,6 +40,9 @@ async function monter() {
   racine.innerHTML = gabarit(reglages);
   brancher(racine, reglages);
   monterBlocSignature(racine);
+  const sauvegarde = document.createElement('div');
+  racine.appendChild(sauvegarde);
+  monterBlocSauvegarde(sauvegarde);
 }
 
 function messageErreur(erreur) {

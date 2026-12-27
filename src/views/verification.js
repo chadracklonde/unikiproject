@@ -1,4 +1,5 @@
-import { urlPhoto } from '../data/photos.js';
+import { chargerPhotosVisibles } from '../data/photos.js';
+import { refPhoto } from '../model.js';
 import { doc, getDoc } from 'firebase/firestore';
 import { db, firebaseConfigured } from '../firebase.js';
 import { chargerInfosPubliques } from '../data/reglages.js';
@@ -94,6 +95,7 @@ export function afficherVerificationPublique(racine, idBrut) {
     const etat = etatPublic(fiche);
     document.title = `${etat.titre} — UNIKI`;
     afficher(htmlFiche(fiche, etat, infos));
+    chargerPhotosVisibles(zone);
   };
 
   lancer();
@@ -158,7 +160,7 @@ function etatErreur(titre, message) {
 
 function htmlFiche(fiche, etat, infos) {
   const nom = String(fiche.nom || 'Nom inconnu');
-  const photoUrl = urlSure(urlPhoto(fiche.photoChemin));
+  const photo = refPhoto(fiche.photoChemin) ? fiche.photoChemin : '';
   const emailPro = String(fiche.emailPro || '').trim();
   const nomRecteur = String(fiche.nomRecteur || '').trim();
   const categorie = CATEGORIE_LABELS[fiche.categorie] || String(fiche.categorie || '—');
@@ -204,8 +206,8 @@ function htmlFiche(fiche, etat, infos) {
       <div class="verification-entete">
         <div class="verification-photo">
           ${
-            photoUrl
-              ? `<img src="${escapeHtml(photoUrl)}" alt="Photo de ${escapeHtml(nom)}" />`
+            photo
+              ? `<img data-photo="${escapeHtml(photo)}" alt="Photo de ${escapeHtml(nom)}" />`
               : `<span class="verification-photo-vide">${icon('user')}</span>`
           }
         </div>

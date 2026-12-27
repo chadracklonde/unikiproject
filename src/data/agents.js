@@ -1,15 +1,15 @@
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
   runTransaction,
   serverTimestamp,
 } from 'firebase/firestore';
-import { deleteObject, ref, uploadBytes } from 'firebase/storage';
-import { db, storage } from '../firebase.js';
+import { db } from '../firebase.js';
 import { chargerModification, memeInstant } from './modifications.js';
-import { avecPhoto } from './photos.js';
+import { avecPhoto, contenuPhoto, refDocumentPhoto } from './photos.js';
 import {
   REGLAGES_DEFAUT,
   CHAMPS_MODIFIABLES,
@@ -27,7 +27,7 @@ import {
 
 export async function listerAgents() {
   const snap = await getDocs(collection(db, 'agents'));
-  return snap.docs.map((document) => avecPhoto({ id: document.id, ...document.data() }));
+  return snap.docs.map((document) => ({ id: document.id, ...document.data() }));
 }
 
 export async function chargerAgent(id) {
@@ -47,22 +47,13 @@ function traduireErreur(erreur) {
       'Le serveur est injoignable. Vérifiez votre connexion Internet puis réessayez : le texte saisi est conservé.'
     );
   }
-  if (erreur?.code === 'storage/unauthorized') {
-    return new Error('Le dépôt de la photo a été refusé. Vérifiez vos droits puis réessayez.');
-  }
-  if (erreur?.code === 'storage/canceled') {
-    return new Error('Le dépôt de la photo a été interrompu. Réessayez.');
-  }
-  if (erreur?.code === 'storage/retry-limit-exceeded') {
-    return new Error('Le dépôt de la photo a échoué. Vérifiez votre connexion puis réessayez.');
-  }
   return erreur;
 }
 
 function supprimerSansErreur(chemins) {
   for (const chemin of chemins) {
-    if (!chemin) continue;
-    deleteObject(ref(storage, chemin)).catch(() => {});
+    const cible = refDocumentPhoto(chemin);
+    if (cible) deleteDoc(cible).catch(() => {});
   }
 }
 
@@ -153,25 +144,21 @@ export async function enregistrerFiche({
   const cleReservee =
     base && base.matricule !== existant.matricule ? await matriculeKey(base.matricule) : null;
 
-  // 1. Dépôt des photos (avant l'écriture atomique en base).
+  // Photos préparées avant la transaction : elles sont écrites avec la fiche,
+  // tout ou rien.
   let televersements = null;
   try {
-    // Refus avant le dépôt : la saisie ne pourrait pas retirer une photo orpheline.
-    const verrou = await getDoc(doc(db, 'matricules', nouvelleCle));
-    if (verrou.exists() && verrou.data().agentId !== id) {
-      throw new Error('Ce matricule est déjà utilisé par un autre agent.');
-    }
-
     if (photo) {
       const jeton = crypto.randomUUID().replaceAll('-', '').slice(0, 12);
-      const originalPath = `originaux/${id}/${jeton}.jpg`;
-      const publicPath = `public/${id}-${jeton}.jpg`;
-      await uploadBytes(ref(storage, originalPath), photo.original, { contentType: 'image/jpeg' });
-      await uploadBytes(ref(storage, publicPath), photo.publique, { contentType: 'image/jpeg' });
-      televersements = { originalPath, publicPath };
+      televersements = {
+        originalPath: `originaux/${id}/${jeton}.jpg`,
+        publicPath: `public/${id}-${jeton}.jpg`,
+        original: await contenuPhoto(photo.original, id, utilisateur.uid),
+        publique: await contenuPhoto(photo.publique, id, utilisateur.uid),
+      };
     }
 
-    // 2. Transaction : compteur, verrou de matricule, fiche privée, fiche publique, journal.
+    // Transaction : photos, compteur, verrou de matricule, fiche privée, fiche publique, journal.
     const agentRef = doc(db, 'agents', id);
     const verificationRef = doc(db, 'verifications', verificationId);
     const modificationRef = doc(db, 'modifications', id);
@@ -281,6 +268,10 @@ export async function enregistrerFiche({
         transaction.set(agentRef, fiche);
         transaction.set(verificationRef, fichePublique(fiche, nomRecteur, id));
       }
+      if (televersements) {
+        transaction.set(refDocumentPhoto(televersements.originalPath), televersements.original);
+        transaction.set(refDocumentPhoto(televersements.publicPath), televersements.publique);
+      }
       transaction.set(journalRef, {
         acteur: utilisateur.uid,
         action: creation ? 'creation_fiche' : 'modification_fiche',
@@ -291,7 +282,7 @@ export async function enregistrerFiche({
       return { id, numeroCarte, statut, fiche, enAttente, approuvee: enAttente && estAdmin };
     });
 
-    // 3. Photos devenues inutiles (seul l’administrateur peut les supprimer). La
+    // Photos devenues inutiles (seul l’administrateur peut les supprimer). La
     // photo de la carte en circulation est conservée.
     if (televersements && existant && estAdmin) {
       if (!enAttente) {
@@ -303,10 +294,6 @@ export async function enregistrerFiche({
 
     return resultat;
   } catch (erreur) {
-    // En cas d'échec après dépôt, retirer les nouveaux fichiers orphelins.
-    if (televersements && estAdmin) {
-      supprimerSansErreur([televersements.publicPath, televersements.originalPath]);
-    }
     throw traduireErreur(erreur);
   }
 }

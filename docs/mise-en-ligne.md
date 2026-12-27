@@ -10,22 +10,20 @@ Identifiant du projet Firebase choisi : **`unikiagents`** (adresse `https://unik
 - [ ] Nom du Recteur, mode de signature et accord écrit du Recteur.
 - [ ] Année académique sur la carte : oui ou non.
 - [ ] Une personne responsable du projet et une remplaçante, avec un compte Google de l'Université.
-- [ ] Une carte bancaire pour le forfait Blaze.
+- [ ] Aucune carte bancaire : l'application tient dans le forfait gratuit **Spark**.
 - [ ] Java 25 ou plus sur l'ordinateur qui déploie (pour les essais des règles).
 
 ## 1. Créer le projet
 
 1. Dans la [console Firebase](https://console.firebase.google.com/), créez le projet avec l'identifiant `unikiagents` (vérifiez-le sous le nom du projet avant de valider : il ne peut plus changer).
-2. Passez au forfait **Blaze** (paiement à l'usage). Il est obligatoire pour le stockage des photos ; un quota gratuit reste inclus.
-3. Créez une **alerte de budget** (la console la propose au passage en Blaze), par exemple 5 USD par mois. Une alerte prévient par e-mail mais **n'arrête pas** la facturation ([documentation](https://firebase.google.com/docs/projects/billing/avoid-surprise-bills)).
+2. Restez au forfait **Spark** (gratuit). Au-delà des quotas, le service s'arrête jusqu'au lendemain au lieu de facturer ([tarifs](https://firebase.google.com/pricing)).
 
 ## 2. Activer les services
 
 1. **Authentication** : activez la méthode « Adresse e-mail et mot de passe ».
 2. Dans **Authentication > Paramètres > Actions de l'utilisateur**, décochez **Autoriser la création (inscription)** et la suppression de compte. Vérifiez : sans cela, n'importe qui pourrait créer un compte (il n'aurait aucun rôle, mais il ne doit pas exister).
-3. **Firestore** : créez la base `(default)` en mode production. Choisissez la région avec soin, elle est **définitive** (par exemple en Europe ou en Afrique du Sud).
-4. **Storage** : créez le bucket par défaut (`unikiagents.firebasestorage.app`). Le quota gratuit de Storage ne s'applique qu'à certaines régions des États-Unis ([tarifs](https://firebase.google.com/pricing)).
-5. Dans les paramètres du projet, ajoutez une **application web** et notez sa configuration.
+3. **Firestore** : créez la base `(default)` en mode production, en `europe-west1`. La région est **définitive**. Les photos sont rangées dans cette base : il n'y a pas de « Storage » à activer.
+4. Dans les paramètres du projet, ajoutez une **application web** et notez sa configuration.
 
 ## 3. Configurer l'application
 
@@ -36,7 +34,6 @@ VITE_USE_EMULATORS=false
 VITE_FIREBASE_API_KEY=…
 VITE_FIREBASE_AUTH_DOMAIN=unikiagents.firebaseapp.com
 VITE_FIREBASE_PROJECT_ID=unikiagents
-VITE_FIREBASE_STORAGE_BUCKET=unikiagents.firebasestorage.app
 VITE_FIREBASE_APP_ID=…
 ```
 
@@ -65,7 +62,7 @@ npx firebase login
 Les règles de sécurité d'abord :
 
 ```bash
-npx firebase deploy --only firestore:rules,storage --project unikiagents
+npx firebase deploy --only firestore:rules --project unikiagents
 ```
 
 Puis l'application :
@@ -90,19 +87,18 @@ Ne partagez pas un compte entre plusieurs personnes : le journal indique qui a a
 
 ## 7. Sauvegardes
 
-Programmez une sauvegarde quotidienne de la base, conservée 14 semaines au maximum ([documentation](https://firebase.google.com/docs/firestore/backups)) :
+Le forfait gratuit n'a pas de sauvegarde automatique. **Chaque semaine** (et après une grosse saisie), l'administrateur ouvre **Réglages > Télécharger une sauvegarde** et range le fichier sur un disque sûr de l'Université. Le fichier contient les fiches et les photos : ne le partagez pas. Les comptes et les mots de passe n'y sont pas.
+
+Une restauration se fait dans une base **vide**, par la personne qui a les droits sur le projet (clé de compte de service, à supprimer ensuite) :
 
 ```bash
-npx firebase firestore:backups:schedules:create --database '(default)' --recurrence DAILY --retention 14w --project unikiagents
+GOOGLE_APPLICATION_CREDENTIALS=/chemin/vers/cle.json GCLOUD_PROJECT=unikiagents node scripts/restaurer.mjs sauvegarde.json
 ```
 
-Cette sauvegarde ne contient **pas les photos**. Copiez aussi le stockage régulièrement (avec l'outil `gcloud`, vers un disque sûr de l'Université) :
+## Limites du forfait gratuit
 
-```bash
-gcloud storage rsync --recursive gs://unikiagents.firebasestorage.app /chemin/vers/sauvegarde
-```
-
-Essayez une restauration une fois, avant d'en avoir besoin.
+- Base : 1 Gio. Pour 870 agents avec photos, comptez moins de 0,5 Gio (estimation).
+- 50 000 lectures par jour. Chaque ouverture de la liste des agents en lit environ 900 : évitez de la recharger sans besoin. Si le quota est dépassé, l'application **et la page de vérification** s'arrêtent jusqu'au lendemain.
 
 ## 8. Adresse du code QR
 

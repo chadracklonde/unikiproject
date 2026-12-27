@@ -79,7 +79,7 @@ Le fichier `.env.development` contient la configuration fictive des émulateurs 
 
 Ouvrez trois terminaux dans le dossier du projet.
 
-**Terminal 1 — émulateurs Firebase (Auth, Firestore, Storage, interface sur http://127.0.0.1:4000) :**
+**Terminal 1 — émulateurs Firebase (Auth, Firestore, interface sur http://127.0.0.1:4000) :**
 
 ```bash
 npm run emulators
@@ -147,10 +147,10 @@ La configuration web Firebase n’est pas un secret, mais les **clés de compte 
 npm test            # tests unitaires (node --test)
 npm run build       # vérifie la compilation de production et la PWA
 npm run preview     # sert le dossier dist compilé
-npm run test:rules  # tests des règles Firestore et Storage sur les émulateurs
+npm run test:rules  # tests des règles Firestore sur les émulateurs
 ```
 
-`npm run test:rules` démarre seul les émulateurs Auth, Firestore et Storage, exécute les tests puis les arrête. Il vérifie notamment : accès anonyme refusé, lecture d’une seule fiche publique, création et modification des fiches, champs immuables, transitions de statut selon le rôle, absence de fuite de l’adresse et de la date de naissance, remplacement réservé à l’administrateur sur une carte perdue, journal en ajout seul, historique des impressions en ajout seul par le personnel, réglages réservés à l’administrateur, document public `infosPubliques/general` en lecture seule anonyme, compteur de numéros et verrous de matricule, contrôle des images dans Storage.
+`npm run test:rules` démarre seul les émulateurs Auth et Firestore, exécute les tests puis les arrête. Il vérifie notamment : accès anonyme refusé, lecture d’une seule fiche publique, création et modification des fiches, champs immuables, transitions de statut selon le rôle, absence de fuite de l’adresse et de la date de naissance, remplacement réservé à l’administrateur sur une carte perdue, journal en ajout seul, historique des impressions en ajout seul par le personnel, réglages réservés à l’administrateur, document public `infosPubliques/general` en lecture seule anonyme, compteur de numéros et verrous de matricule, contrôle des photos, sauvegarde et restauration.
 
 `npm test` vérifie aussi le rendu du modèle « Officiel » (recto avec les champs de l’agent, verso identique pour tous, mention SPÉCIMEN, absence de l’année si l’option est désactivée) et le code QR généré.
 

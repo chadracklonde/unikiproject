@@ -781,7 +781,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
     const resultat = validerFiche(brut);
     const erreurs = { ...resultat.erreurs };
 
-    if (!photoExistante && !photoNouvelle) {
+    if (!photoExistante && !photoNouvelle && !agent?.photoChemin) {
       afficherErreurPhoto('Ajoutez la photo de l’agent : prenez une photo ou choisissez un fichier.');
     } else {
       afficherErreurPhoto('');
@@ -795,7 +795,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
       focusPremierInvalide();
       return;
     }
-    if (!photoExistante && !photoNouvelle) {
+    if (!photoExistante && !photoNouvelle && !agent?.photoChemin) {
       formulaire.querySelector('#bouton-fichier').focus();
       return;
     }
