@@ -59,7 +59,7 @@ service cloud.firestore {
       return ['nom', 'postnom', 'prenom', 'dateNaissance', 'adresse', 'fonction', 'grade',
         'service', 'categorie', 'matricule', 'anneeEngagement', 'emailPro', 'consentementEmail',
         'consentementPhoto', 'consentementDonnees', 'dateDelivrance', 'dateExpiration',
-        'anneeAcademique', 'photoUrl', 'photoChemin', 'photoOriginalChemin'];
+        'anneeAcademique', 'photoChemin', 'photoOriginalChemin'];
     }
 
     // Remplacement d'une carte perdue : l'administrateur crée une nouvelle
@@ -81,8 +81,19 @@ service cloud.firestore {
     /* Fiches des agents (privé)                                           */
     /* ------------------------------------------------------------------ */
 
-    function champsValides(d) {
-      return estTexte(d.nom, 2, 60)
+    // Les photos sont désignées par leur chemin dans le stockage du projet, propre
+    // à l'agent : ni adresse extérieure, ni fichier d'un autre agent.
+    function photoDeAgent(id, d) {
+      return id.matches('^[A-Za-z0-9_-]+$')
+        && d.photoChemin is string
+        && d.photoChemin.matches('^public/' + id + '-[A-Za-z0-9]+[.]jpg$')
+        && d.photoOriginalChemin is string
+        && d.photoOriginalChemin.matches('^originaux/' + id + '/[A-Za-z0-9]+[.]jpg$');
+    }
+
+    function champsValides(id, d) {
+      return photoDeAgent(id, d)
+        && estTexte(d.nom, 2, 60)
         && d.postnom is string && d.postnom.size() <= 60
         && estTexte(d.prenom, 2, 60)
         && estDate(d.dateNaissance)
@@ -101,18 +112,17 @@ service cloud.firestore {
         && (d.consentementEmail == false || estEmail(d.emailPro))
         && estDate(d.dateDelivrance)
         && estDate(d.dateExpiration)
-        && estTexte(d.anneeAcademique, 7, 9)
-        && estTexte(d.photoUrl, 10, 1000)
-        && estTexte(d.photoChemin, 5, 300)
-        && estTexte(d.photoOriginalChemin, 5, 300);
+        && estTexte(d.anneeAcademique, 7, 9);
     }
 
-    function ficheValide(d) {
+    // champsSurs : les champs sont inchangés ou recopiés d'une modification déjà
+    // validée par ces règles (réimpression), inutile de les recalculer.
+    function ficheValide(id, d, champsSurs) {
       let cles = champs().concat(['numeroCarte', 'statut', 'verificationId', 'carteImprimee',
         'creePar', 'creeLe', 'modifiePar', 'modifieLe']);
       return d.keys().hasOnly(cles)
         && d.keys().hasAll(cles)
-        && champsValides(d)
+        && (champsSurs || champsValides(id, d))
         && estTexte(d.numeroCarte, 5, 40)
         && estStatut(d.statut)
         && estTexte(d.verificationId, 16, 40)
@@ -137,6 +147,12 @@ service cloud.firestore {
     }
 
     // Un nouveau code n'a jamais servi, sa page existe et l'ancienne est annulée.
+    // Aucune fiche ne change sans que sa page publique, après l'écriture, la reflète.
+    function pageSuit(id, nouveau) {
+      let page = getAfter(pagePublique(nouveau.verificationId)).data;
+      return page.agentId == id && reflet(page);
+    }
+
     function codeRenouvele(id, ancien, nouveau) {
       return nouveau.verificationId == ancien.verificationId
         || (!exists(pagePublique(nouveau.verificationId))
@@ -167,10 +183,15 @@ service cloud.firestore {
         && !nouveau.diff(get(cheminModification(id)).data).affectedKeys().hasAny(champs());
     }
 
-    function reimpression(id, ancien, nouveau) {
+    function estReimpression(ancien, nouveau) {
       return ancien.carteImprimee == true && nouveau.carteImprimee == true
+        && nouveau.verificationId != ancien.verificationId;
+    }
+
+    // Les champs ne changent qu'en recopiant la modification approuvée.
+    function reimpression(id, ancien, nouveau) {
+      return estReimpression(ancien, nouveau)
         && ancien.statut in ['validee', 'imprimee'] && nouveau.statut == 'imprimee'
-        && nouveau.verificationId != ancien.verificationId
         && nouveau.numeroCarte == ancien.numeroCarte
         && nouveau.diff(ancien).affectedKeys().hasOnly(
           champs().concat(['verificationId', 'statut', 'modifiePar', 'modifieLe']))
@@ -181,7 +202,7 @@ service cloud.firestore {
     match /agents/{id} {
       allow read: if staff();
       allow create: if staff()
-        && ficheValide(request.resource.data)
+        && ficheValide(id, request.resource.data, false)
         && request.resource.data.statut == 'brouillon'
         && request.resource.data.carteImprimee == false
         && request.resource.data.creePar == request.auth.uid
@@ -189,12 +210,14 @@ service cloud.firestore {
         && request.resource.data.modifiePar == request.auth.uid
         && request.resource.data.modifieLe == request.time;
       allow update: if staff()
-        && ficheValide(request.resource.data)
+        && ficheValide(id, request.resource.data,
+          estReimpression(resource.data, request.resource.data))
         && request.resource.data.creePar == resource.data.creePar
         && request.resource.data.creeLe == resource.data.creeLe
         && request.resource.data.modifiePar == request.auth.uid
         && request.resource.data.modifieLe == request.time
         && codeRenouvele(id, resource.data, request.resource.data)
+        && pageSuit(id, request.resource.data)
         && (
           (admin() && memeCode(resource.data, request.resource.data)
             && transitionAutorisee(resource.data.statut, request.resource.data.statut))
@@ -214,7 +237,7 @@ service cloud.firestore {
       let cles = champs().concat(['approuvee', 'modifiePar', 'modifieLe']);
       return d.keys().hasOnly(cles)
         && d.keys().hasAll(cles)
-        && champsValides(d)
+        && champsValides(id, d)
         && d.approuvee is bool
         && (admin() || (d.approuvee == false
           && getAfter(/databases/$(database)/documents/agents/$(id)).data.statut
@@ -264,18 +287,18 @@ service cloud.firestore {
 
     function verificationValide(d) {
       return d.keys().hasOnly([
-          'verificationId', 'photoUrl', 'nom', 'matricule', 'fonction', 'grade',
+          'verificationId', 'photoChemin', 'nom', 'matricule', 'fonction', 'grade',
           'service', 'categorie', 'numeroCarte', 'anneeAcademique', 'anneeEngagement',
           'emailPro', 'dateDelivrance', 'dateExpiration', 'statut', 'nomRecteur', 'agentId'
         ])
         && d.keys().hasAll([
-          'verificationId', 'photoUrl', 'nom', 'matricule', 'fonction', 'grade',
+          'verificationId', 'photoChemin', 'nom', 'matricule', 'fonction', 'grade',
           'service', 'categorie', 'numeroCarte', 'anneeAcademique', 'anneeEngagement',
           'emailPro', 'dateDelivrance', 'dateExpiration', 'statut', 'nomRecteur', 'agentId'
         ])
         && estTexte(d.agentId, 1, 60)
         && estTexte(d.verificationId, 16, 40)
-        && d.photoUrl is string && d.photoUrl.size() <= 1000
+        && d.photoChemin is string && d.photoChemin.size() <= 300
         && estTexte(d.nom, 2, 180)
         && estTexte(d.matricule, 2, 30)
         && estTexte(d.fonction, 2, 80)
@@ -296,21 +319,12 @@ service cloud.firestore {
     // La page publique est le reflet de la fiche de l'agent.
     function reflet(d) {
       let a = getAfter(/databases/$(database)/documents/agents/$(d.agentId)).data;
-      return a.verificationId == d.verificationId
+      // Champs de même nom : comparés d'un bloc (les règles limitent le calcul).
+      return !d.diff(a).changedKeys().hasAny(['verificationId', 'photoChemin', 'matricule',
+          'fonction', 'grade', 'service', 'categorie', 'numeroCarte', 'anneeAcademique',
+          'anneeEngagement', 'dateDelivrance', 'dateExpiration', 'statut'])
         && d.nom == a.nom + (a.postnom == '' ? '' : ' ' + a.postnom) + ' ' + a.prenom
-        && d.matricule == a.matricule
-        && d.fonction == a.fonction
-        && d.grade == a.grade
-        && d['service'] == a['service']
-        && d.categorie == a.categorie
-        && d.numeroCarte == a.numeroCarte
-        && d.anneeAcademique == a.anneeAcademique
-        && d.anneeEngagement == a.anneeEngagement
-        && d.emailPro == (a.consentementEmail ? a.emailPro : '')
-        && d.dateDelivrance == a.dateDelivrance
-        && d.dateExpiration == a.dateExpiration
-        && d.photoUrl == a.photoUrl
-        && d.statut == a.statut;
+        && d.emailPro == (a.consentementEmail ? a.emailPro : '');
     }
 
     function recteurEnVigueur() {

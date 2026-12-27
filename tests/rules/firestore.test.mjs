@@ -72,9 +72,8 @@ function fiche(extra = {}) {
     anneeAcademique: '2026-2027',
     statut: 'brouillon',
     verificationId: VERIF_ID,
-    photoUrl: 'https://exemple.test/photo.jpg',
-    photoChemin: 'public/photo.jpg',
-    photoOriginalChemin: 'originaux/agent/photo.jpg',
+    photoChemin: 'public/agent-1-abc123.jpg',
+    photoOriginalChemin: 'originaux/agent-1/abc123.jpg',
     carteImprimee: false,
     creePar: 'saisie1',
     creeLe: serverTimestamp(),
@@ -88,7 +87,7 @@ function verification(extra = {}) {
   return {
     agentId: 'agent-1',
     verificationId: VERIF_ID,
-    photoUrl: 'https://exemple.test/photo.jpg',
+    photoChemin: 'public/agent-1-abc123.jpg',
     nom: 'KASONGO MUKENDI Jean',
     matricule: 'MAT-001',
     fonction: 'Professeur',
@@ -231,29 +230,23 @@ test('saisie : création d’une fiche au statut brouillon', async () => {
 
 test('saisie : création refusée si le statut n’est pas brouillon ou si un champ est invalide', async () => {
   const db = saisie();
-  await assertFails(setDoc(doc(db, 'agents/a1'), fiche({ statut: 'validee' })));
-  await assertFails(setDoc(doc(db, 'agents/a2'), fiche({ categorie: 'inconnue' })));
-  await assertFails(setDoc(doc(db, 'agents/a3'), fiche({ numeroCarte: 'X' })));
-  await assertFails(setDoc(doc(db, 'agents/a4'), fiche({ dateNaissance: '12/04/1985' })));
-  await assertFails(setDoc(doc(db, 'agents/a5'), fiche({ emailPro: '', consentementEmail: true })));
-  await assertFails(setDoc(doc(db, 'agents/a6'), fiche({ verificationId: 'trop-court' })));
-  await assertFails(setDoc(doc(db, 'agents/a7'), fiche({ champEnTrop: 'interdit' })));
-  await assertFails(setDoc(doc(db, 'agents/a8'), fiche({ creePar: 'quelqu-un' })));
-  await assertFails(setDoc(doc(db, 'agents/a9'), fiche({ photoUrl: 'court' })));
+  await assertFails(setDoc(doc(db, 'agents/agent-1'), fiche({ statut: 'validee' })));
+  await assertFails(setDoc(doc(db, 'agents/agent-1'), fiche({ categorie: 'inconnue' })));
+  await assertFails(setDoc(doc(db, 'agents/agent-1'), fiche({ numeroCarte: 'X' })));
+  await assertFails(setDoc(doc(db, 'agents/agent-1'), fiche({ dateNaissance: '12/04/1985' })));
+  await assertFails(setDoc(doc(db, 'agents/agent-1'), fiche({ emailPro: '', consentementEmail: true })));
+  await assertFails(setDoc(doc(db, 'agents/agent-1'), fiche({ verificationId: 'trop-court' })));
+  await assertFails(setDoc(doc(db, 'agents/agent-1'), fiche({ champEnTrop: 'interdit' })));
+  await assertFails(setDoc(doc(db, 'agents/agent-1'), fiche({ creePar: 'quelqu-un' })));
+  await assertFails(setDoc(doc(db, 'agents/agent-1'), fiche({ photoUrl: 'https://ailleurs.test/x.jpg' })));
 });
 
 test('saisie : lecture et modification d’une fiche, champs immuables protégés', async () => {
-  await semer('agents/agent-1', fiche({ creeLe: new Date(), modifieLe: new Date() }));
+  await semerCarte();
   const db = saisie();
 
   await assertSucceeds(getDoc(doc(db, 'agents/agent-1')));
-  await assertSucceeds(
-    updateDoc(doc(db, 'agents/agent-1'), {
-      fonction: 'Doyen',
-      modifiePar: 'saisie1',
-      modifieLe: serverTimestamp()
-    })
-  );
+  await assertSucceeds(avecPage(db, modifie('saisie1', { fonction: 'Doyen' }), { fonction: 'Doyen' }));
   await assertFails(
     updateDoc(doc(db, 'agents/agent-1'), {
       numeroCarte: 'UNIKI-2026-99999',
@@ -279,79 +272,32 @@ test('saisie : lecture et modification d’une fiche, champs immuables protégé
 });
 
 test('rôles : la saisie ne valide pas une carte, l’administrateur oui', async () => {
-  await semer('agents/agent-1', fiche({ creeLe: new Date(), modifieLe: new Date() }));
+  await semerCarte();
 
-  await assertFails(
-    updateDoc(doc(saisie(), 'agents/agent-1'), {
-      statut: 'validee',
-      modifiePar: 'saisie1',
-      modifieLe: serverTimestamp()
-    })
-  );
-
-  await assertSucceeds(
-    updateDoc(doc(admin(), 'agents/agent-1'), {
-      statut: 'validee',
-      modifiePar: 'admin1',
-      modifieLe: serverTimestamp()
-    })
-  );
+  await assertFails(avecPage(saisie(), modifie('saisie1', { statut: 'validee' }), { statut: 'validee' }));
+  await assertSucceeds(avecPage(admin(), modifie('admin1', { statut: 'validee' }), { statut: 'validee' }));
 
   const db = await getDoc(doc(admin(), 'agents/agent-1'));
   assert.equal(db.data().statut, 'validee');
 });
 
 test('cycle : impression par la saisie, suspension réservée à l’administrateur', async () => {
-  await semer('agents/agent-1', fiche({ statut: 'validee', creeLe: new Date(), modifieLe: new Date() }));
+  await semerCarte({ statut: 'validee' });
+  const passer = (db, uid, champs) => avecPage(db, modifie(uid, champs),
+    Object.fromEntries(['statut', 'fonction'].filter((c) => c in champs).map((c) => [c, champs[c]])));
 
   // première impression : autorisée pour la saisie
-  await assertSucceeds(
-    updateDoc(doc(saisie(), 'agents/agent-1'), modifie('saisie1', { statut: 'imprimee', carteImprimee: true }))
-  );
+  await assertSucceeds(passer(saisie(), 'saisie1', { statut: 'imprimee', carteImprimee: true }));
   // la saisie ne corrige plus directement une carte imprimée
-  await assertFails(
-    updateDoc(doc(saisie(), 'agents/agent-1'), modifie('saisie1', { statut: 'validee', fonction: 'Doyen' }))
-  );
-
-  await assertFails(
-    updateDoc(doc(saisie(), 'agents/agent-1'), {
-      statut: 'suspendue',
-      modifiePar: 'saisie1',
-      modifieLe: serverTimestamp()
-    })
-  );
-  await assertSucceeds(
-    updateDoc(doc(admin(), 'agents/agent-1'), {
-      statut: 'suspendue',
-      modifiePar: 'admin1',
-      modifieLe: serverTimestamp()
-    })
-  );
-
+  await assertFails(passer(saisie(), 'saisie1', { statut: 'validee', fonction: 'Doyen' }));
+  await assertFails(passer(saisie(), 'saisie1', { statut: 'suspendue' }));
+  await assertSucceeds(passer(admin(), 'admin1', { statut: 'suspendue' }));
   // une fiche suspendue n'est plus modifiable par la saisie
-  await assertFails(
-    updateDoc(doc(saisie(), 'agents/agent-1'), {
-      fonction: 'Recteur',
-      modifiePar: 'saisie1',
-      modifieLe: serverTimestamp()
-    })
-  );
+  await assertFails(passer(saisie(), 'saisie1', { fonction: 'Recteur' }));
   // l'administrateur peut encore corriger une fiche suspendue (statut conservé)
-  await assertSucceeds(
-    updateDoc(doc(admin(), 'agents/agent-1'), {
-      fonction: 'Doyen',
-      modifiePar: 'admin1',
-      modifieLe: serverTimestamp()
-    })
-  );
+  await assertSucceeds(passer(admin(), 'admin1', { fonction: 'Doyen' }));
   // l'administrateur peut réactiver une carte suspendue
-  await assertSucceeds(
-    updateDoc(doc(admin(), 'agents/agent-1'), {
-      statut: 'validee',
-      modifiePar: 'admin1',
-      modifieLe: serverTimestamp()
-    })
-  );
+  await assertSucceeds(passer(admin(), 'admin1', { statut: 'validee' }));
 });
 
 test('cycle : un brouillon ne peut pas redevenir brouillon après validation', async () => {
@@ -704,9 +650,9 @@ test('page publique : la saisie ne peut rien y écrire qui diffère de la fiche'
 
 test('carte non imprimée : une correction de la saisie la remet en brouillon', async () => {
   await semerCarte({ statut: 'validee' });
-  const ref = doc(saisie(), 'agents/agent-1');
-  await assertFails(updateDoc(ref, modifie('saisie1', { fonction: 'Doyen' })));
-  await assertSucceeds(updateDoc(ref, modifie('saisie1', { fonction: 'Doyen', statut: 'brouillon' })));
+  await assertFails(avecPage(saisie(), modifie('saisie1', { fonction: 'Doyen' }), { fonction: 'Doyen' }));
+  await assertSucceeds(avecPage(saisie(),
+    modifie('saisie1', { fonction: 'Doyen', statut: 'brouillon' }), { fonction: 'Doyen', statut: 'brouillon' }));
 });
 
 test('modification en attente : seulement sur une carte imprimée, approuvée par l’administrateur', async () => {
@@ -726,6 +672,14 @@ test('modification en attente : seulement sur une carte imprimée, approuvée pa
 });
 
 // Réimpression : nouveau code, ancienne page annulée, nouvelle page créée.
+// Écrit la fiche et sa page publique ensemble, comme l'application.
+function avecPage(db, agent, page) {
+  const lot = writeBatch(db);
+  lot.update(doc(db, 'agents/agent-1'), agent);
+  lot.update(doc(db, 'verifications/' + VERIF_ID), page);
+  return lot.commit();
+}
+
 function reimpression(db, { champs = {}, public: publics = {}, annuler = true, supprimer = false } = {}) {
   const lot = writeBatch(db);
   lot.update(doc(db, 'agents/agent-1'),
@@ -771,4 +725,45 @@ test('suspension avec une modification en attente : immédiate, et la réimpress
   lot.update(doc(db, 'verifications/' + VERIF_ID), { statut: 'suspendue' });
   await assertSucceeds(lot.commit());
   await assertFails(reimpression(saisie()));
+});
+
+/* ------------------------------------------------------------------ */
+/* Relecture finale                                                    */
+/* ------------------------------------------------------------------ */
+
+const AILLEURS = [
+  { photoUrl: 'https://ailleurs.test/x.jpg' },
+  { photoChemin: 'https://ailleurs.test/x.jpg' },
+  { photoChemin: 'public/agent-9-abc123.jpg' },
+  { photoOriginalChemin: 'originaux/agent-9/abc123.jpg' }
+];
+
+test('photo : seulement un fichier de l’agent lui-même, jamais une adresse extérieure', async () => {
+  const creer = (extra) => {
+    const db = saisie();
+    const lot = writeBatch(db);
+    const agent = fiche({ creeLe: serverTimestamp(), modifieLe: serverTimestamp(), ...extra });
+    lot.set(doc(db, 'agents/agent-1'), agent);
+    lot.set(doc(db, 'verifications/' + VERIF_ID),
+      verification({ statut: 'brouillon', ...(extra.photoChemin ? { photoChemin: extra.photoChemin } : {}) }));
+    return lot.commit();
+  };
+  for (const extra of AILLEURS) await assertFails(creer(extra));
+  await assertSucceeds(creer({}));
+  await semerCarte({ statut: 'imprimee', carteImprimee: true });
+  for (const extra of AILLEURS) {
+    await assertFails(setDoc(doc(saisie(), 'modifications/agent-1'),
+      modification(modifie('saisie1', extra))));
+  }
+});
+
+test('la fiche ne change jamais sans que la page publique suive', async () => {
+  await semerCarte({ statut: 'validee' });
+  const changement = modifie('saisie1', { statut: 'brouillon', fonction: 'Doyen' });
+  await assertFails(updateDoc(doc(saisie(), 'agents/agent-1'), changement));
+  const db = saisie();
+  const lot = writeBatch(db);
+  lot.update(doc(db, 'agents/agent-1'), changement);
+  lot.update(doc(db, 'verifications/' + VERIF_ID), { statut: 'brouillon', fonction: 'Doyen' });
+  await assertSucceeds(lot.commit());
 });
