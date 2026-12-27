@@ -342,5 +342,5 @@ test('fiche publique : identifiant de la fiche, sans donnée privée', () => {
 });
 
 test('adresse du code QR par défaut : le site de l’Université sur Firebase', () => {
-  assert.equal(REGLAGES_DEFAUT.adresseVerification, 'https://agentsuniki.web.app');
+  assert.equal(REGLAGES_DEFAUT.adresseVerification, 'https://unikiagents.web.app');
 });

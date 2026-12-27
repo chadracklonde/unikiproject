@@ -410,7 +410,7 @@ export const REGLAGES_DEFAUT = {
   adresses:
     'Lwama 1 ; Lwama 2, route Lokando ; avenue Inga, commune de Kasuku (Kindu, Province du Maniema, RDC).',
   siteWeb: 'https://univ-kindu.ac.cd',
-  adresseVerification: 'https://agentsuniki.web.app',
+  adresseVerification: 'https://unikiagents.web.app',
 };
 
 // Signature et sceau du Recteur : « deux » images séparées ou « une » seule.
@@ -469,7 +469,7 @@ export function validerReglages(brut = {}) {
   }
   if (!urlValide(valeurs.adresseVerification, { httpsSeulement: false })) {
     erreurs.adresseVerification =
-      'Indiquez l’adresse de base du code QR, par exemple https://agentsuniki.web.app.';
+      'Indiquez l’adresse de base du code QR, par exemple https://unikiagents.web.app.';
   }
   if (valeurs.adresseVerification.length > 200) {
     erreurs.adresseVerification = 'L’adresse de vérification est trop longue.';
