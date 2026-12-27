@@ -17,6 +17,8 @@
 3. **Imprimer le recto**. Attendez que la carte sorte, puis répondez à la question **« La carte est-elle bien sortie de l'imprimante ? »**. Si rien n'est sorti, répondez **Non** : rien n'est enregistré.
 4. Retournez la carte dans le bac, puis **Imprimer le verso**.
 
+Pendant la saisie d’une fiche, le recto de la carte s’affiche à côté du formulaire (en dessous sur téléphone).
+
 Avant d'imprimer, **Aperçu** montre en grand la face choisie ; on peut lancer l'impression depuis cette fenêtre.
 
 ## Corriger une carte

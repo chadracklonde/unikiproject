@@ -28,6 +28,7 @@ import {
   exporterPhoto
 } from '../photo.js';
 import { escapeHtml, formatDateFr, icon } from '../ui.js';
+import { brancherApercuDirect, gabaritApercuDirect } from './apercu-direct.js';
 
 export function vueFormulaireAgent({ id = null } = {}) {
   const estCreation = !id;
@@ -479,6 +480,8 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin }) {
 
 function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }) {
   racine.innerHTML = gabaritFormulaire({ agent, reglages, estCreation, estAdmin });
+  racine.classList.add('avec-apercu');
+  racine.querySelector('#formulaire-agent').insertAdjacentHTML('afterend', gabaritApercuDirect());
 
   const formulaire = racine.querySelector('#formulaire-agent');
   const erreurGlobale = racine.querySelector('#erreur-formulaire');
@@ -574,6 +577,8 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
     return valeurs;
   };
 
+  let redessiner = () => {};
+
   // Nouvelle fiche : la saisie est gardée tant qu’elle n’est pas enregistrée.
   const uid = getAuthState().user?.uid;
   const garder = () => {
@@ -600,6 +605,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
       formulaire.reset();
       formulaire.querySelector('[data-brouillon]').remove();
       majApercuCarte();
+      redessiner();
     });
   }
   formulaire.querySelector('.actions-formulaire a')?.addEventListener('click', () => {
@@ -647,6 +653,19 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
     photoErreur.hidden = !message;
   };
 
+  const ficheSaisie = () => {
+    const valeurs = lireValeurs();
+    const inchangee = !estCreation && agent && valeurs.dateDelivrance === agent.dateDelivrance;
+    return {
+      ...valeurs,
+      numeroCarte: agent?.numeroCarte || '',
+      anneeAcademique:
+        (inchangee && agent.anneeAcademique) ||
+        (dateIsoValide(valeurs.dateDelivrance) ? anneeAcademique(valeurs.dateDelivrance) : ''),
+      photoUrl: urlApercu || photoExistante,
+    };
+  };
+
   const afficherApercu = () => {
     if (urlApercu) {
       URL.revokeObjectURL(urlApercu);
@@ -660,6 +679,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
     } else {
       apercuPhoto.innerHTML = `<span class="apercu-vide">${icon('user')}<span>Photo requise</span></span>`;
     }
+    redessiner();
   };
 
   const diametreCadre = () => {
@@ -800,6 +820,10 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
   /* ------------------------- Enregistrement ------------------------- */
 
   let enregistrementEnCours = false;
+
+  redessiner = brancherApercuDirect(racine, reglages, ficheSaisie);
+  formulaire.addEventListener('input', redessiner);
+  formulaire.addEventListener('change', redessiner);
 
   formulaire.addEventListener('submit', async (evenement) => {
     evenement.preventDefault();

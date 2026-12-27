@@ -2977,3 +2977,14 @@ a.compte-nom { color: inherit; }
 .actions-impression { display: flex; flex-wrap: wrap; gap: 0.5rem; width: 100%; }
 .etape-contenu .actions-impression .bouton { width: auto; flex: 1 1 9rem; }
 .dialogue-confirmation.dialogue-apercu { width: min(94vw, 720px); }
+
+/* Aperçu en direct pendant la saisie */
+.apercu-direct { display: grid; gap: 8px; min-width: 0; margin-top: 18px; align-content: start; }
+.apercu-direct h2 { margin: 0; font-size: 16px; }
+.apercu-direct .aide { margin: 0; }
+@media (min-width: 1100px) {
+  .page.page-formulaire.avec-apercu { max-width: 1132px; display: grid; grid-template-columns: minmax(0, 1fr) 440px; column-gap: 24px; }
+  .page-formulaire.avec-apercu > * { grid-column: 1 / -1; }
+  .page-formulaire.avec-apercu > .formulaire-fiche { grid-column: 1; grid-row: span 1; }
+  .page-formulaire.avec-apercu > .apercu-direct { grid-column: 2; margin-top: 0; position: sticky; top: 88px; align-self: start; }
+}
