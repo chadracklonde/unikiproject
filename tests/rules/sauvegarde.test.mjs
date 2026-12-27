@@ -41,7 +41,8 @@ const DOCS = {
   'compteurs/cartes': { valeur: 1 },
   'reglages/general': { nomRecteur: 'Prof. SPECIMEN' },
   'infosPubliques/general': { siteWeb: 'x' },
-  'signature/recteur': { mode: 'deux' }
+  'signature/recteur': { mode: 'deux' },
+  'utilisateurs/u1': { nom: 'paul', role: 'saisie', actif: true }
 };
 
 test('sauvegarde complète par l’administrateur, puis restauration à l’identique', async () => {

@@ -1,6 +1,6 @@
 # Gestion des utilisateurs dans l'application
 
-État : à valider.
+État : validée le 2026-12-27.
 
 ## But
 L'administrateur ajoute les comptes, choisit leur rôle et les bloque depuis un écran « Utilisateurs », sans la console Firebase, sur le forfait gratuit.

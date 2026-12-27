@@ -680,10 +680,10 @@ function avecPage(db, agent, page) {
   return lot.commit();
 }
 
-function reimpression(db, { champs = {}, public: publics = {}, annuler = true, supprimer = false } = {}) {
+function reimpression(db, { champs = {}, public: publics = {}, annuler = true, supprimer = false, uid = 'saisie1' } = {}) {
   const lot = writeBatch(db);
   lot.update(doc(db, 'agents/agent-1'),
-    modifie('saisie1', { verificationId: NOUVEAU_VERIF_ID, statut: 'imprimee', ...champs }));
+    modifie(uid, { verificationId: NOUVEAU_VERIF_ID, statut: 'imprimee', ...champs }));
   if (annuler) lot.update(doc(db, 'verifications/' + VERIF_ID), { statut: 'annulee' });
   lot.set(doc(db, 'verifications/' + NOUVEAU_VERIF_ID),
     verification({ verificationId: NOUVEAU_VERIF_ID, statut: 'imprimee', ...publics }));
@@ -767,3 +767,27 @@ test('la fiche ne change jamais sans que la page publique suive', async () => {
   lot.update(doc(db, 'verifications/' + VERIF_ID), { statut: 'brouillon', fonction: 'Doyen' });
   await assertSucceeds(lot.commit());
 });
+
+// Les règles limitent le calcul : l’administrateur, dont le rôle est évalué,
+// doit pouvoir imprimer comme la saisie, avec ou sans fiche utilisateur.
+for (const avecFiche of [false, true]) {
+  const chef = async () => {
+    if (!avecFiche) return admin();
+    await semer('utilisateurs/admin1', { nom: 'chef', role: 'admin', actif: true });
+    return testEnv.authenticatedContext('admin1').firestore();
+  };
+  const titre = avecFiche ? 'avec fiche' : 'ancien rôle';
+
+  test(`impression par l’administrateur (${titre}) : première impression`, async () => {
+    await semerCarte({ statut: 'validee' });
+    const champs = { statut: 'imprimee', carteImprimee: true };
+    await assertSucceeds(avecPage(await chef(), modifie('admin1', champs), { statut: 'imprimee' }));
+  });
+
+  test(`impression par l’administrateur (${titre}) : réimpression avec correction approuvée`, async () => {
+    await semerCarte({ statut: 'imprimee', carteImprimee: true });
+    await semer('modifications/agent-1', modification({ approuvee: true, grade: 'Chef de travaux', modifieLe: new Date() }));
+    await assertSucceeds(reimpression(await chef(),
+      { uid: 'admin1', champs: { grade: 'Chef de travaux' }, public: { grade: 'Chef de travaux' }, supprimer: true }));
+  });
+}

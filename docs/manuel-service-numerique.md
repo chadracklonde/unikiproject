@@ -51,10 +51,18 @@ Photo, nom, matricule, fonction, grade, service, catégorie, numéro de carte, a
 | « Il manque : signature / sceau » | L'administrateur l'importe dans Réglages. |
 | « Ce matricule est déjà utilisé » | Cherchez la fiche existante ; une modification en attente réserve aussi son matricule. |
 | « La carte est sortie, mais elle n’a pas pu être enregistrée » | Gardez la page ouverte, rétablissez la connexion, **Réessayer l’enregistrement**. Sinon, détruisez la carte sortie. |
-| Mot de passe oublié | L'administrateur le réinitialise dans la console Firebase. |
+| Mot de passe oublié | L'administrateur bloque le compte et en crée un nouveau (écran Utilisateurs). |
 | Carte mal imprimée après « Oui » | Réimprimez : un nouveau code est créé et l'autre carte n'est plus valide. |
 
 ## Chaque semaine
 
 - Consultez le **Journal** pour repérer une action inattendue.
 - Traitez les fiches marquées « Modification à valider ».
+
+## Utilisateurs de l'application
+
+L'administrateur ouvre **Utilisateurs** pour ajouter une personne (nom court, premier mot de passe de 10 caractères au moins, rôle), changer son rôle ou la bloquer. Son propre compte ne se modifie pas là.
+
+Chaque personne change son mot de passe en touchant son nom, en haut de l'écran. Un mot de passe oublié ne se retrouve pas : bloquez l'ancien compte et créez-en un nouveau avec un autre nom.
+
+Les agents qui reçoivent une carte n'ont pas besoin de compte.

@@ -75,7 +75,7 @@ function elementEntree(entree) {
   const acteur = entree.acteur ? entree.acteur.slice(0, 8) : '—';
   const fiche = entree.agentId
     ? `<a href="/agents/${encodeURIComponent(entree.agentId)}" data-link>Voir la fiche</a>`
-    : 'Réglages généraux';
+    : entree.action === 'gestion_utilisateur' ? 'Comptes' : 'Réglages généraux';
   return `
     <li class="entree-journal">
       <div class="entree-journal-corps">

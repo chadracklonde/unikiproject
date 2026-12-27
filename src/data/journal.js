@@ -16,6 +16,7 @@ const ACTIONS = {
   modification_signature: 'Signature et sceau modifiés',
   validation_modification: 'Validation d’une modification',
   abandon_modification: 'Abandon d’une modification',
+  gestion_utilisateur: 'Gestion d’un utilisateur',
 };
 
 export function libelleAction(code) {

@@ -6,12 +6,21 @@ service cloud.firestore {
     /* Rôles                                                               */
     /* ------------------------------------------------------------------ */
 
+    // La fiche « utilisateurs » prime sur l'ancien rôle porté par le compte.
+    // Sans fiche ni rôle, ou fiche bloquée : aucun accès.
+    function monRole() {
+      let fiche = /databases/$(database)/documents/utilisateurs/$(request.auth.uid);
+      return exists(fiche)
+        ? (get(fiche).data.actif == true ? get(fiche).data.role : '')
+        : request.auth.token.get('role', '');
+    }
+
     function admin() {
-      return request.auth != null && request.auth.token.role == 'admin';
+      return request.auth != null && monRole() == 'admin';
     }
 
     function staff() {
-      return request.auth != null && request.auth.token.role in ['admin', 'saisie'];
+      return request.auth != null && monRole() in ['admin', 'saisie'];
     }
 
     /* ------------------------------------------------------------------ */
@@ -50,8 +59,8 @@ service cloud.firestore {
         || (ancien == 'perdue' && nouveau == 'annulee');
     }
 
-    function transitionAutorisee(ancien, nouveau) {
-      return nouveau == ancien || (admin() && transitionAdmin(ancien, nouveau));
+    function transitionAutorisee(ancien, nouveau, chef) {
+      return nouveau == ancien || (chef && transitionAdmin(ancien, nouveau));
     }
 
     // Champs qu'une correction peut changer (miroir de CHAMPS_MODIFIABLES).
@@ -65,8 +74,8 @@ service cloud.firestore {
     // Remplacement d'une carte perdue : l'administrateur crée une nouvelle
     // carte (nouveau numéro, nouvel identifiant de vérification, dates du jour)
     // et l'ancien code QR est désactivé. Seuls ces champs peuvent changer.
-    function remplacementCarte(ancien, nouveau) {
-      return admin()
+    function remplacementCarte(ancien, nouveau, chef) {
+      return chef
         && ancien.statut == 'perdue'
         && nouveau.statut == 'validee'
         && nouveau.verificationId != ancien.verificationId
@@ -161,8 +170,8 @@ service cloud.firestore {
     }
 
     // Saisie : carte jamais imprimée, à revalider par l'administrateur.
-    function correction(ancien, nouveau) {
-      return !admin() && ancien.carteImprimee == false && nouveau.carteImprimee == false
+    function correction(ancien, nouveau, chef) {
+      return !chef && ancien.carteImprimee == false && nouveau.carteImprimee == false
         && memeCode(ancien, nouveau)
         && ancien.statut in ['brouillon', 'validee']
         && nouveau.statut == 'brouillon';
@@ -199,6 +208,14 @@ service cloud.firestore {
           || modificationAppliquee(id, nouveau));
     }
 
+    function changementPermis(id, ancien, nouveau, chef) {
+      return (chef && memeCode(ancien, nouveau) && transitionAutorisee(ancien.statut, nouveau.statut, chef))
+        || remplacementCarte(ancien, nouveau, chef)
+        || correction(ancien, nouveau, chef)
+        || premiereImpression(ancien, nouveau)
+        || reimpression(id, ancien, nouveau);
+    }
+
     match /agents/{id} {
       allow read: if staff();
       allow create: if staff()
@@ -218,14 +235,7 @@ service cloud.firestore {
         && request.resource.data.modifieLe == request.time
         && codeRenouvele(id, resource.data, request.resource.data)
         && pageSuit(id, request.resource.data)
-        && (
-          (admin() && memeCode(resource.data, request.resource.data)
-            && transitionAutorisee(resource.data.statut, request.resource.data.statut))
-          || remplacementCarte(resource.data, request.resource.data)
-          || correction(resource.data, request.resource.data)
-          || premiereImpression(resource.data, request.resource.data)
-          || reimpression(id, resource.data, request.resource.data)
-        );
+        && changementPermis(id, resource.data, request.resource.data, admin());
       allow delete: if false;
     }
 
@@ -460,7 +470,8 @@ service cloud.firestore {
         && d.date == request.time
         && d.get('detail', '') is string && d.get('detail', '').size() <= 120
         && (d.agentId == null
-          ? admin() && d.action in ['modification_reglages', 'modification_signature']
+          ? admin() && d.action in ['modification_reglages', 'modification_signature',
+              'gestion_utilisateur']
           : actionSurFiche(d) && estTexte(d.agentId, 1, 60)
             && existsAfter(/databases/$(database)/documents/agents/$(d.agentId)));
     }
@@ -493,6 +504,34 @@ service cloud.firestore {
       allow get: if staff();
       allow create: if staff() && photoValide(nom, request.resource.data);
       allow delete: if admin();
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Utilisateurs de l'application et leurs rôles                        */
+    /* ------------------------------------------------------------------ */
+
+    function utilisateurValide(uid, d) {
+      return uid != request.auth.uid
+        && d.keys().hasOnly(['nom', 'role', 'actif', 'creePar', 'creeLe', 'modifiePar', 'modifieLe'])
+        && d.keys().hasAll(['nom', 'role', 'actif', 'creePar', 'creeLe', 'modifiePar', 'modifieLe'])
+        && d.nom is string && d.nom.matches('^[a-z0-9._-]{3,30}$')
+        && d.role in ['admin', 'saisie']
+        && d.actif is bool
+        && d.modifiePar == request.auth.uid
+        && d.modifieLe == request.time;
+    }
+
+    // Chacun lit sa fiche. Jamais de suppression : on bloque.
+    match /utilisateurs/{uid} {
+      allow get: if (request.auth != null && request.auth.uid == uid) || admin();
+      allow list: if admin();
+      allow create: if admin() && utilisateurValide(uid, request.resource.data)
+        && request.resource.data.creePar == request.auth.uid
+        && request.resource.data.creeLe == request.time;
+      allow update: if admin() && utilisateurValide(uid, request.resource.data)
+        && request.resource.data.nom == resource.data.nom
+        && request.resource.data.creePar == resource.data.creePar
+        && request.resource.data.creeLe == resource.data.creeLe;
     }
 
     match /journal/{id} {

@@ -1,5 +1,5 @@
-import { getApp, getApps, initializeApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import { getApp, getApps, initializeApp, deleteApp } from 'firebase/app';
+import { connectAuthEmulator, getAuth, inMemoryPersistence, initializeAuth } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 
 const env = import.meta.env;
@@ -42,6 +42,19 @@ if (firebaseConfigured) {
   }
 
   services = { app, auth, db };
+}
+
+/**
+ * Seconde application Firebase, pour créer le compte d’une autre personne sans
+ * déconnecter l’administrateur. À fermer avec « fermer » après usage.
+ */
+export function ouvrirSessionSeparee() {
+  const autre = initializeApp(config, `creation-${Date.now()}`);
+  const auth = initializeAuth(autre, { persistence: inMemoryPersistence });
+  if (emulatorMode) {
+    connectAuthEmulator(auth, `http://${emulatorHost}:9099`, { disableWarnings: true });
+  }
+  return { auth, fermer: () => deleteApp(autre) };
 }
 
 export const app = services?.app ?? null;

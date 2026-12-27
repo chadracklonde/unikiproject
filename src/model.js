@@ -4,6 +4,27 @@ export function loginEmail(username) {
   return `${u}@uniki.local`;
 }
 
+export const MOT_DE_PASSE_MIN = 10;
+
+// La fiche utilisateur prime sur l'ancien rôle du compte (miroir des règles).
+export function roleEffectif(fiche, ancienRole) {
+  const role = fiche ? (fiche.actif === true ? fiche.role : '') : ancienRole;
+  return ROLES.includes(role) ? role : '';
+}
+
+export function validerUtilisateur({ nom = '', motDePasse = '', role = '' }) {
+  const valeurs = { nom: nom.trim().toLowerCase(), motDePasse, role };
+  const erreurs = {};
+  if (!/^[a-z0-9._-]{3,30}$/.test(valeurs.nom)) {
+    erreurs.nom = 'De 3 à 30 caractères : lettres sans accent, chiffres, point ou tiret, sans espace.';
+  }
+  if (motDePasse.length < MOT_DE_PASSE_MIN) {
+    erreurs.motDePasse = `Au moins ${MOT_DE_PASSE_MIN} caractères.`;
+  }
+  if (!ROLES.includes(role)) erreurs.role = 'Choisissez un rôle.';
+  return { valide: Object.keys(erreurs).length === 0, erreurs, valeurs };
+}
+
 // Identifiant aléatoire placé dans le code QR (jamais le matricule)
 export const newVerificationId = () => crypto.randomUUID().replaceAll('-', '');
 

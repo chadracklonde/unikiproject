@@ -21,7 +21,7 @@ Identifiant du projet Firebase choisi : **`unikiagents`** (adresse `https://unik
 ## 2. Activer les services
 
 1. **Authentication** : activez la méthode « Adresse e-mail et mot de passe ».
-2. Dans **Authentication > Paramètres > Actions de l'utilisateur**, décochez **Autoriser la création (inscription)** et la suppression de compte. Vérifiez : sans cela, n'importe qui pourrait créer un compte (il n'aurait aucun rôle, mais il ne doit pas exister).
+2. Dans **Authentication > Paramètres > Actions de l'utilisateur**, laissez **la création (inscription)** autorisée (l'écran « Utilisateurs » en a besoin) et décochez la suppression de compte. Un compte créé de l'extérieur n'a aucun rôle : il n'accède à aucune donnée privée.
 3. **Firestore** : créez la base `(default)` en mode production, en `europe-west1`. La région est **définitive**. Les photos sont rangées dans cette base : il n'y a pas de « Storage » à activer.
 4. Dans les paramètres du projet, ajoutez une **application web** et notez sa configuration.
 
@@ -73,7 +73,7 @@ npx firebase deploy --only hosting --project unikiagents
 
 ## 6. Créer le premier administrateur
 
-1. Dans **Authentication > Utilisateurs**, ajoutez `nom@uniki.local` avec un mot de passe long.
+1. Dans **Authentication > Utilisateurs**, ajoutez `nom@uniki.local` avec un mot de passe long. Ne donnez jamais un rôle à un compte que vous n'avez pas créé vous-même : si la console dit qu'il existe déjà, choisissez un autre nom.
 2. Dans **Paramètres du projet > Comptes de service**, générez une clé. Rangez-la **hors du dossier du projet**.
 3. Attribuez le rôle :
 
@@ -81,7 +81,7 @@ npx firebase deploy --only hosting --project unikiagents
 GOOGLE_APPLICATION_CREDENTIALS=/chemin/vers/cle.json node scripts/set-role.mjs nom admin
 ```
 
-4. Créez de la même façon les comptes `saisie`, puis **supprimez la clé** (du disque et dans la console). Une clé de compte de service donne tous les droits sur le projet.
+4. **Supprimez la clé** (du disque et dans la console) : elle donne tous les droits sur le projet. Les autres comptes se créent ensuite dans l'application, écran **Utilisateurs**.
 
 Ne partagez pas un compte entre plusieurs personnes : le journal indique qui a agi.
 
@@ -117,4 +117,4 @@ GOOGLE_APPLICATION_CREDENTIALS=/chemin/vers/cle.json GCLOUD_PROJECT=unikiagents 
 
 - Informez les agents de ce qui est public au scan (voir le [manuel](manuel-service-numerique.md)).
 - Ne gardez pas de fiches ou de photos sur des ordinateurs personnels.
-- Désactivez le compte d'une personne qui quitte le service.
+- Bloquez dans **Utilisateurs** le compte d'une personne qui quitte le service.

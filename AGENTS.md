@@ -10,7 +10,7 @@ Référence : docs/cahier-des-charges.md, docs/maquette-carte-officiel.png, docs
 
 ## Technique
 - PWA (Vite), Firebase Auth, Firestore, Hosting. Forfait gratuit : les photos sont dans Firestore (`photosPubliques`, `photosOriginales`), pas de Storage.
-- Connexion : nom d'utilisateur converti en `<nom>@uniki.local` (src/model.js). Inscription libre désactivée. Rôles par custom claims `role` = `admin` ou `saisie` (scripts/set-role.mjs). Mot de passe oublié : réinitialisation par l'administrateur.
+- Connexion : nom d'utilisateur converti en `<nom>@uniki.local` (src/model.js). Comptes et rôles (`admin` ou `saisie`) gérés par l’écran Utilisateurs : `utilisateurs/{uid}` prime sur le custom claim `role` (scripts/set-role.mjs, pour le premier administrateur). Inscription autorisée côté Firebase : un compte sans rôle n’a aucun accès. Mot de passe oublié : réinitialisation par l'administrateur.
 - Impression : Evolis Primacy, CR80 85,6 × 54 mm, recto puis verso (deux travaux d'impression), agent par agent (public/carte.html).
 
 ## Données

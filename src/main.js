@@ -16,6 +16,8 @@ import { vueCarte } from './views/carte.js';
 import { vueTestImpression } from './views/test-impression.js';
 import { vueReglages } from './views/reglages.js';
 import { vueJournal } from './views/journal.js';
+import { vueUtilisateurs } from './views/utilisateurs.js';
+import { vueCompte } from './views/compte.js';
 import { afficherVerificationPublique } from './views/verification.js';
 import { viderFeuilleImpression } from './card.js';
 
@@ -24,6 +26,7 @@ const root = document.querySelector('#app');
 const NAVIGATION = [
   { path: '/', label: 'Accueil', icone: 'dashboard', roles: ['admin', 'saisie'] },
   { path: '/agents', label: 'Agents', icone: 'agents', roles: ['admin', 'saisie'] },
+  { path: '/utilisateurs', label: 'Utilisateurs', icone: 'agents', roles: ['admin'] },
   { path: '/journal', label: 'Journal', icone: 'journal', roles: ['admin'] },
   { path: '/reglages', label: 'Réglages', icone: 'reglages', roles: ['admin'] }
 ];
@@ -474,7 +477,7 @@ function afficherApplication() {
 
           <div class="compte">
             <div class="compte-identite">
-              <span class="compte-nom">${escapeHtml(nomUtilisateur)}</span>
+              <a class="compte-nom" href="/compte" data-link title="Changer mon mot de passe">${escapeHtml(nomUtilisateur)}</a>
               <span class="badge-role">${escapeHtml(roleLabel(role))}</span>
             </div>
             <button type="button" class="bouton-deconnexion" data-action="logout" aria-label="Se déconnecter">
@@ -535,6 +538,11 @@ function resoudrePage(role, nomUtilisateur) {
     if (segments.length === 2 && segments[1] === 'carte') return vueCarte({ id });
     if (segments.length === 1) return vueFormulaireAgent({ id });
     return pageIntrouvable();
+  }
+  if (currentPath === '/compte') return vueCompte();
+  if (currentPath === '/utilisateurs') {
+    if (role !== 'admin') return pageAccesRefuse();
+    return vueUtilisateurs();
   }
   if (currentPath === '/journal') {
     if (role !== 'admin') return pageAccesRefuse();
