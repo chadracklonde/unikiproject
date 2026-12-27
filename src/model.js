@@ -17,6 +17,14 @@ export function cardState({ statut, dateExpiration }, now = new Date()) {
   return now > end ? 'expiree' : 'valide';
 }
 
+export const ROLES = ['admin', 'saisie'];
+
+export function roleLabel(role) {
+  if (role === 'admin') return 'Administrateur';
+  if (role === 'saisie') return 'Agent de saisie';
+  return '';
+}
+
 export const CONTACTS = {
   whatsapp: '+243814479335',
   telephones: ['+243814479335', '+243818270427'],
