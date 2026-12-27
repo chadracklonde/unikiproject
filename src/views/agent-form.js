@@ -6,9 +6,8 @@ import { setFlash } from '../flash.js';
 import {
   CATEGORIES,
   CATEGORIE_LABELS,
-  REGLAGES_DEFAUT,
   STATUTS_MODIFIABLES,
-  ajouterMois,
+  expirationCarte,
   anneeAcademique,
   dateIsoAujourdHui,
   dateIsoValide,
@@ -380,7 +379,9 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin }) {
             valeur: valeurs.dateDelivrance,
             type: 'date',
             requis: true,
-            aide: `Durée de validité pour les nouvelles cartes : ${reglages.dureeValidite} mois (réglage de l’administrateur, non imprimé sur la carte).`,
+            aide: reglages.sansExpiration
+              ? 'Les cartes n’ont pas de date d’expiration (réglage de l’administrateur).'
+              : `Durée de validité pour les nouvelles cartes : ${reglages.dureeValidite} mois (réglage de l’administrateur, non imprimé sur la carte).`,
             attrs: { min: '2000-01-01' },
           })}
         </div>
@@ -485,10 +486,6 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
   const apercuExpiration = racine.querySelector('#apercu-expiration');
   const apercuAnnee = racine.querySelector('#apercu-annee');
 
-  const duree = Number.isInteger(reglages?.dureeValidite)
-    ? reglages.dureeValidite
-    : REGLAGES_DEFAUT.dureeValidite;
-
   const majApercuCarte = () => {
     const valeur = champDelivrance.value;
     if (!dateIsoValide(valeur)) {
@@ -496,13 +493,10 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
       apercuAnnee.textContent = '—';
       return;
     }
-    if (!estCreation && agent && valeur === agent.dateDelivrance) {
-      apercuExpiration.textContent = formatDateFr(agent.dateExpiration);
-      apercuAnnee.textContent = agent.anneeAcademique || anneeAcademique(valeur);
-      return;
-    }
-    apercuExpiration.textContent = formatDateFr(ajouterMois(valeur, duree));
-    apercuAnnee.textContent = anneeAcademique(valeur);
+    const inchangee = !estCreation && agent && valeur === agent.dateDelivrance;
+    const expiration = expirationCarte(reglages, valeur, inchangee ? agent.dateExpiration : '');
+    apercuExpiration.textContent = expiration ? formatDateFr(expiration) : 'Sans expiration';
+    apercuAnnee.textContent = (inchangee && agent.anneeAcademique) || anneeAcademique(valeur);
   };
   majApercuCarte();
 

@@ -791,3 +791,24 @@ for (const avecFiche of [false, true]) {
       { uid: 'admin1', champs: { grade: 'Chef de travaux' }, public: { grade: 'Chef de travaux' }, supprimer: true }));
   });
 }
+
+test('sans date d’expiration : la fiche, la page publique et le réglage l’acceptent', async () => {
+  await semerCarte({ statut: 'validee' });
+  const champs = { statut: 'imprimee', carteImprimee: true };
+  await semer('agents/agent-1', fiche({ statut: 'validee', dateExpiration: '', creeLe: new Date(), modifieLe: new Date() }));
+  await semer('verifications/' + VERIF_ID, { ...(await lire('verifications/' + VERIF_ID)), dateExpiration: '' });
+  await assertSucceeds(avecPage(saisie(), modifie('saisie1', champs), { statut: 'imprimee' }));
+});
+
+test('réglages : la case « pas de date d’expiration » est un oui ou un non', async () => {
+  const ref = (db) => doc(db, 'reglages/general');
+  const bon = { dureeValidite: 12, afficherAnnee: true, nomRecteur: '', adresses: '', siteWeb: 'https://univ-kindu.ac.cd', adresseVerification: 'https://unikiagents.web.app', modifiePar: 'admin1' };
+  await assertSucceeds(setDoc(ref(admin()), { ...bon, sansExpiration: true, modifieLe: serverTimestamp() }));
+  await assertFails(setDoc(ref(admin()), { ...bon, sansExpiration: 'oui', modifieLe: serverTimestamp() }));
+});
+
+async function lire(chemin) {
+  let donnees;
+  await testEnv.withSecurityRulesDisabled(async (c) => { donnees = (await getDoc(doc(c.firestore(), chemin))).data(); });
+  return donnees;
+}

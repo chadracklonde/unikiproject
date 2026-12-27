@@ -120,7 +120,7 @@ service cloud.firestore {
         && d.consentementDonnees is bool
         && (d.consentementEmail == false || estEmail(d.emailPro))
         && estDate(d.dateDelivrance)
-        && estDate(d.dateExpiration)
+        && (d.dateExpiration == '' || estDate(d.dateExpiration))
         && estTexte(d.anneeAcademique, 7, 9);
     }
 
@@ -321,7 +321,7 @@ service cloud.firestore {
         && d.emailPro is string && d.emailPro.size() <= 120
         && (d.emailPro == '' ? true : estEmail(d.emailPro))
         && estDate(d.dateDelivrance)
-        && estDate(d.dateExpiration)
+        && (d.dateExpiration == '' || estDate(d.dateExpiration))
         && estStatut(d.statut)
         && d.nomRecteur is string && d.nomRecteur.size() <= 120;
     }
@@ -377,7 +377,7 @@ service cloud.firestore {
     function reglagesValides(d) {
       return d.keys().hasOnly([
           'dureeValidite', 'afficherAnnee', 'nomRecteur', 'adresses',
-          'siteWeb', 'adresseVerification', 'modifiePar', 'modifieLe'
+          'siteWeb', 'adresseVerification', 'modifiePar', 'modifieLe', 'sansExpiration'
         ])
         && d.keys().hasAll([
           'dureeValidite', 'afficherAnnee', 'nomRecteur', 'adresses',
@@ -385,6 +385,7 @@ service cloud.firestore {
         ])
         && d.dureeValidite is int && d.dureeValidite >= 1 && d.dureeValidite <= 120
         && d.afficherAnnee is bool
+        && d.get('sansExpiration', false) is bool
         && d.nomRecteur is string && d.nomRecteur.size() <= 120
         && d.adresses is string && d.adresses.size() <= 500
         && estTexte(d.siteWeb, 8, 200) && d.siteWeb.matches('^https?://[^ ]+$')

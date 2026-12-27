@@ -548,7 +548,7 @@ function gabaritCarte({
             </div>
             <div>
               <dt>Expire le</dt>
-              <dd>${escapeHtml(formatDateFr(agent.dateExpiration))}</dd>
+              <dd>${agent.dateExpiration ? escapeHtml(formatDateFr(agent.dateExpiration)) : 'Sans expiration'}</dd>
             </div>
             <div>
               <dt>Année académique</dt>

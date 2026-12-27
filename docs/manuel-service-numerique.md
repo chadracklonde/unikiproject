@@ -68,3 +68,7 @@ L'administrateur ouvre **Utilisateurs** pour ajouter une personne (nom court, pr
 Chaque personne change son mot de passe en touchant son nom, en haut de l'écran. Un mot de passe oublié ne se retrouve pas : bloquez l'ancien compte et créez-en un nouveau avec un autre nom.
 
 Les agents qui reçoivent une carte n'ont pas besoin de compte.
+
+## Cartes sans date d'expiration
+
+Dans **Réglages**, l'administrateur peut cocher **Pas de date d'expiration**. Les fiches enregistrées ensuite n'expirent pas, et la page de vérification n'affiche plus de date d'expiration. Une carte existante ne change qu'au moment où sa fiche est enregistrée de nouveau ; si elle est déjà imprimée, la correction doit être validée puis réimprimée.

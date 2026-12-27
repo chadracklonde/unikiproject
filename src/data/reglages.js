@@ -35,6 +35,7 @@ export async function chargerReglages() {
     dureeValidite: Number.isInteger(data.dureeValidite)
       ? data.dureeValidite
       : REGLAGES_DEFAUT.dureeValidite,
+    sansExpiration: data.sansExpiration === true,
     afficherAnnee:
       typeof data.afficherAnnee === 'boolean' ? data.afficherAnnee : REGLAGES_DEFAUT.afficherAnnee,
     nomRecteur: typeof data.nomRecteur === 'string' ? data.nomRecteur : REGLAGES_DEFAUT.nomRecteur,

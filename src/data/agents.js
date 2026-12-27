@@ -11,10 +11,9 @@ import { db } from '../firebase.js';
 import { chargerModification, memeInstant } from './modifications.js';
 import { avecPhoto, contenuPhoto, refDocumentPhoto } from './photos.js';
 import {
-  REGLAGES_DEFAUT,
   CHAMPS_MODIFIABLES,
   STATUTS_MODIFIABLES,
-  ajouterMois,
+  expirationCarte,
   anneeAcademique,
   fichePublique,
   formaterNumeroCarte,
@@ -92,9 +91,6 @@ export async function enregistrerFiche({
     throw new Error('Ajoutez la photo de l’agent avant d’enregistrer la fiche.');
   }
 
-  const duree = Number.isInteger(reglages?.dureeValidite)
-    ? reglages.dureeValidite
-    : REGLAGES_DEFAUT.dureeValidite;
   const nomRecteur = reglages?.nomRecteur || '';
 
   let existant = null;
@@ -128,10 +124,11 @@ export async function enregistrerFiche({
   // cartes. Pour une fiche existante, les dates ne changent que si la date de
   // délivrance a été modifiée.
   const dateDelivranceModifiee = Boolean(base && valeurs.dateDelivrance !== base.dateDelivrance);
-  const dateExpiration =
-    creation || dateDelivranceModifiee
-      ? ajouterMois(valeurs.dateDelivrance, duree)
-      : base.dateExpiration;
+  const dateExpiration = expirationCarte(
+    reglages,
+    valeurs.dateDelivrance,
+    creation || dateDelivranceModifiee ? '' : base.dateExpiration
+  );
   const anneeScolaire =
     creation || dateDelivranceModifiee
       ? anneeAcademique(valeurs.dateDelivrance)

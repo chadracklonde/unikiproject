@@ -79,6 +79,15 @@ function gabarit(reglages) {
           </div>
           <div class="champ champ-case-seul">
             <div class="champ-case">
+              <label class="case-label" for="sansExpiration">
+                <input id="sansExpiration" name="sansExpiration" type="checkbox" ${valeur.sansExpiration ? 'checked' : ''} aria-describedby="sansExpiration-aide" />
+                <span>Pas de date d’expiration</span>
+              </label>
+              <p id="sansExpiration-aide" class="aide">Cochée : les fiches enregistrées à partir de maintenant n’expirent pas, et la durée ci-dessus est ignorée. Une carte existante change quand sa fiche est enregistrée de nouveau.</p>
+            </div>
+          </div>
+          <div class="champ champ-case-seul">
+            <div class="champ-case">
               <label class="case-label" for="afficherAnnee">
                 <input id="afficherAnnee" name="afficherAnnee" type="checkbox" ${valeur.afficherAnnee ? 'checked' : ''} aria-describedby="afficherAnnee-aide afficherAnnee-erreur" />
                 <span>Afficher l’année académique sur la carte</span>
@@ -154,6 +163,7 @@ function brancher(racine, reglagesInitiaux) {
   const lireValeurs = () => ({
     dureeValidite: formulaire.querySelector('#dureeValidite').value,
     afficherAnnee: formulaire.querySelector('#afficherAnnee').checked,
+    sansExpiration: formulaire.querySelector('#sansExpiration').checked,
     nomRecteur: formulaire.querySelector('#nomRecteur').value,
     adresses: formulaire.querySelector('#adresses').value,
     siteWeb: formulaire.querySelector('#siteWeb').value,

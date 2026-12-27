@@ -12,11 +12,10 @@ import { db } from '../firebase.js';
 import { memeInstant } from './modifications.js';
 import {
   CHAMPS_MODIFIABLES,
-  REGLAGES_DEFAUT,
   STATUTS,
   STATUTS_IMPRIMABLES,
   actionStatutAdmin,
-  ajouterMois,
+  expirationCarte,
   anneeAcademique,
   cardState,
   dateIsoAujourdHui,
@@ -320,9 +319,6 @@ export async function remplacerCarte({ agentId, utilisateur }) {
 
       const reglagesSnap = await transaction.get(reglagesRef);
       const reglages = reglagesSnap.exists() ? reglagesSnap.data() : null;
-      const duree = Number.isInteger(reglages?.dureeValidite)
-        ? reglages.dureeValidite
-        : REGLAGES_DEFAUT.dureeValidite;
       const nomRecteur = reglages?.nomRecteur || '';
 
       const compteurSnap = await transaction.get(compteurRef);
@@ -348,7 +344,7 @@ export async function remplacerCarte({ agentId, utilisateur }) {
       const aujourdHui = dateIsoAujourdHui();
       const nouveauVerificationId = newVerificationId();
       const nouveauNumeroCarte = formaterNumeroCarte(valeurSuivante, aujourdHui.slice(0, 4));
-      const dateExpiration = ajouterMois(aujourdHui, duree);
+      const dateExpiration = expirationCarte(reglages, aujourdHui);
       const anneeScolaire = anneeAcademique(aujourdHui);
 
       // Le remplacement reprend la correction approuvée par l’administrateur.

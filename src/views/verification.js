@@ -177,7 +177,9 @@ function htmlFiche(fiche, etat, infos) {
     ['Année académique', escapeHtml(fiche.anneeAcademique || '—')],
     ['Année d’engagement', escapeHtml(fiche.anneeEngagement ?? '—')],
     ['Date de délivrance', escapeHtml(formatDateFr(fiche.dateDelivrance) || '—')],
-    ['Date d’expiration', escapeHtml(formatDateFr(fiche.dateExpiration) || '—')],
+    ...(fiche.dateExpiration === ''
+      ? []
+      : [['Date d’expiration', escapeHtml(formatDateFr(fiche.dateExpiration) || '—')]]),
     ['État de la carte', `<span class="badge badge-${classeBadge}">${escapeHtml(etat.libelleEtat)}</span>`],
   ];
   if (emailPro) {

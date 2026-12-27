@@ -111,6 +111,7 @@ export const CATEGORIE_LABELS = {
 // (l'ancien statut 'valide' reste accepté) ; dateExpiration : 'AAAA-MM-JJ'
 export function cardState({ statut, dateExpiration }, now = new Date()) {
   if (statut === 'valide' || statut === 'validee' || statut === 'imprimee') {
+    if (dateExpiration === '') return 'valide'; // carte sans date d'expiration
     const end = new Date(`${dateExpiration}T23:59:59+02:00`); // heure de Kindu
     if (Number.isNaN(end.getTime())) return 'inconnue';
     return now > end ? 'expiree' : 'valide';
@@ -405,6 +406,15 @@ export function differences(agent, modification) {
   }));
 }
 
+// '' = pas de date d'expiration. Sinon on garde la date déjà fixée, s'il y en a une.
+export function expirationCarte(reglages, dateDelivrance, actuelle = '') {
+  if (reglages?.sansExpiration) return '';
+  const duree = Number.isInteger(reglages?.dureeValidite)
+    ? reglages.dureeValidite
+    : REGLAGES_DEFAUT.dureeValidite;
+  return actuelle || ajouterMois(dateDelivrance, duree);
+}
+
 // Champs recopiés dans la fiche publique de vérification.
 // JAMAIS l'adresse personnelle ni la date de naissance.
 export function fichePublique(fiche, nomRecteur = '', agentId = '') {
@@ -435,6 +445,7 @@ export function fichePublique(fiche, nomRecteur = '', agentId = '') {
 
 export const REGLAGES_DEFAUT = {
   dureeValidite: 12,
+  sansExpiration: false,
   afficherAnnee: true,
   nomRecteur: '',
   adresses:
@@ -472,6 +483,7 @@ export function validerReglages(brut = {}) {
   const valeurs = {
     dureeValidite: Number.parseInt(String(brut.dureeValidite ?? '').trim(), 10),
     afficherAnnee: Boolean(brut.afficherAnnee),
+    sansExpiration: Boolean(brut.sansExpiration),
     nomRecteur: nettoyer(brut.nomRecteur),
     adresses: String(brut.adresses ?? '').replace(/[ \t]+$/gm, '').trim(),
     siteWeb: nettoyer(brut.siteWeb),
