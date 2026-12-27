@@ -7,15 +7,7 @@ export function loginEmail(username) {
 // Identifiant aléatoire placé dans le code QR (jamais le matricule)
 export const newVerificationId = () => crypto.randomUUID().replaceAll('-', '');
 
-export const verificationUrl = (base, id) => `${base.replace(/\/$/, '')}/v/${id}`;
-
-// statut enregistré : 'valide' | 'suspendue' | 'perdue' | 'annulee' ; dateExpiration : 'AAAA-MM-JJ'
-export function cardState({ statut, dateExpiration }, now = new Date()) {
-  if (statut !== 'valide') return statut || 'inconnue';
-  const end = new Date(`${dateExpiration}T23:59:59+02:00`); // heure de Kindu
-  if (Number.isNaN(end.getTime())) return 'inconnue';
-  return now > end ? 'expiree' : 'valide';
-}
+export const verificationUrl = (base, id) => `${String(base || '').replace(/\/+$/, '')}/v/${id}`;
 
 export const ROLES = ['admin', 'saisie'];
 
@@ -30,3 +22,296 @@ export const CONTACTS = {
   telephones: ['+243814479335', '+243818270427'],
   email: 'info@univ-kindu.ac.cd',
 };
+
+/* ------------------------------------------------------------------ */
+/* Statuts et catégories                                               */
+/* ------------------------------------------------------------------ */
+
+// Cycle de vie : brouillon → validée → imprimée, puis suspendue / perdue / annulée.
+// « expirée » est calculé à la consultation, jamais enregistré comme statut.
+export const STATUTS = ['brouillon', 'validee', 'imprimee', 'suspendue', 'perdue', 'annulee'];
+export const STATUTS_MODIFIABLES = ['brouillon', 'validee', 'imprimee'];
+
+export const STATUT_LABELS = {
+  brouillon: 'Brouillon',
+  validee: 'Validée',
+  imprimee: 'Imprimée',
+  suspendue: 'Suspendue',
+  perdue: 'Perdue',
+  annulee: 'Annulée',
+  expiree: 'Expirée',
+  valide: 'Valide',
+  inconnue: 'Inconnue',
+};
+
+export function statutLabel(statut) {
+  return STATUT_LABELS[statut] || statut || STATUT_LABELS.inconnue;
+}
+
+export const CATEGORIES = ['academique', 'scientifique', 'administratif'];
+
+export const CATEGORIE_LABELS = {
+  academique: 'Académique',
+  scientifique: 'Scientifique',
+  administratif: 'Administratif',
+};
+
+// statut enregistré : 'brouillon' | 'validee' | 'imprimee' | 'suspendue' | 'perdue' | 'annulee'
+// (l'ancien statut 'valide' reste accepté) ; dateExpiration : 'AAAA-MM-JJ'
+export function cardState({ statut, dateExpiration }, now = new Date()) {
+  if (statut === 'valide' || statut === 'validee' || statut === 'imprimee') {
+    const end = new Date(`${dateExpiration}T23:59:59+02:00`); // heure de Kindu
+    if (Number.isNaN(end.getTime())) return 'inconnue';
+    return now > end ? 'expiree' : 'valide';
+  }
+  if (statut === 'brouillon') return 'brouillon';
+  if (statut === 'suspendue' || statut === 'perdue' || statut === 'annulee') return statut;
+  return 'inconnue';
+}
+
+/* ------------------------------------------------------------------ */
+/* Dates et noms                                                       */
+/* ------------------------------------------------------------------ */
+
+const nettoyer = (valeur) => String(valeur ?? '').replace(/\s+/g, ' ').trim();
+
+export function dateIsoAujourdHui(now = new Date()) {
+  const annee = now.getFullYear();
+  const mois = String(now.getMonth() + 1).padStart(2, '0');
+  const jour = String(now.getDate()).padStart(2, '0');
+  return `${annee}-${mois}-${jour}`;
+}
+
+export function dateIsoValide(valeur) {
+  if (typeof valeur !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valeur)) return false;
+  const [annee, mois, jour] = valeur.split('-').map(Number);
+  const date = new Date(Date.UTC(annee, mois - 1, jour));
+  return (
+    date.getUTCFullYear() === annee &&
+    date.getUTCMonth() === mois - 1 &&
+    date.getUTCDate() === jour
+  );
+}
+
+// Ajoute des mois à une date 'AAAA-MM-JJ' en gardant le quantième si possible
+// (31 janvier + 1 mois = 28 ou 29 février).
+export function ajouterMois(dateIso, mois) {
+  if (!dateIsoValide(dateIso)) throw new Error('Date invalide');
+  const [annee, moisBase, jour] = dateIso.split('-').map(Number);
+  const indexMois = moisBase - 1 + Number(mois);
+  const anneeCible = annee + Math.floor(indexMois / 12);
+  const moisCible = ((indexMois % 12) + 12) % 12;
+  const dernierJour = new Date(Date.UTC(anneeCible, moisCible + 1, 0)).getUTCDate();
+  const jourCible = Math.min(jour, dernierJour);
+  return `${anneeCible}-${String(moisCible + 1).padStart(2, '0')}-${String(jourCible).padStart(2, '0')}`;
+}
+
+// Année académique commençant en septembre : 2026-10-01 → « 2026-2027 ».
+export function anneeAcademique(dateIso) {
+  if (!dateIsoValide(dateIso)) return '';
+  const [annee, mois] = dateIso.split('-').map(Number);
+  return mois >= 9 ? `${annee}-${annee + 1}` : `${annee - 1}-${annee}`;
+}
+
+export function nomComplet({ nom = '', postnom = '', prenom = '' } = {}) {
+  return [nom, postnom, prenom]
+    .map((partie) => nettoyer(partie))
+    .filter(Boolean)
+    .join(' ');
+}
+
+export function normaliserMatricule(valeur) {
+  return nettoyer(valeur).toUpperCase();
+}
+
+export function normaliserTexte(valeur) {
+  return String(valeur ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+// Empreinte stable du matricule, utilisée comme identifiant du verrou d'unicité.
+export async function matriculeKey(matricule) {
+  const normalise = normaliserMatricule(matricule);
+  const octets = new TextEncoder().encode(normalise);
+  const empreinte = await crypto.subtle.digest('SHA-256', octets);
+  return [...new Uint8Array(empreinte)].map((o) => o.toString(16).padStart(2, '0')).join('');
+}
+
+/* ------------------------------------------------------------------ */
+/* Validation de la fiche agent                                        */
+/* ------------------------------------------------------------------ */
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function validerFiche(brut = {}, { aujourdHui = dateIsoAujourdHui() } = {}) {
+  const erreurs = {};
+  const valeurs = {
+    nom: nettoyer(brut.nom),
+    postnom: nettoyer(brut.postnom),
+    prenom: nettoyer(brut.prenom),
+    dateNaissance: String(brut.dateNaissance ?? '').trim(),
+    adresse: nettoyer(brut.adresse),
+    fonction: nettoyer(brut.fonction),
+    grade: nettoyer(brut.grade),
+    service: nettoyer(brut.service),
+    categorie: String(brut.categorie ?? '').trim(),
+    matricule: normaliserMatricule(brut.matricule),
+    anneeEngagement: Number.parseInt(String(brut.anneeEngagement ?? '').trim(), 10),
+    emailPro: nettoyer(brut.emailPro).toLowerCase(),
+    consentementEmail: Boolean(brut.consentementEmail),
+    consentementPhoto: Boolean(brut.consentementPhoto),
+    consentementDonnees: Boolean(brut.consentementDonnees),
+    dateDelivrance: String(brut.dateDelivrance ?? '').trim(),
+  };
+
+  if (valeurs.nom.length < 2 || valeurs.nom.length > 60) {
+    erreurs.nom = 'Indiquez le nom (2 à 60 caractères).';
+  }
+  if (valeurs.postnom.length > 60) {
+    erreurs.postnom = 'Le postnom ne doit pas dépasser 60 caractères.';
+  }
+  if (valeurs.prenom.length < 2 || valeurs.prenom.length > 60) {
+    erreurs.prenom = 'Indiquez le prénom (2 à 60 caractères).';
+  }
+  if (!dateIsoValide(valeurs.dateNaissance)) {
+    erreurs.dateNaissance = 'Indiquez une date de naissance valide.';
+  } else if (valeurs.dateNaissance > aujourdHui) {
+    erreurs.dateNaissance = 'La date de naissance ne peut pas être dans le futur.';
+  } else if (valeurs.dateNaissance < '1900-01-01') {
+    erreurs.dateNaissance = 'Vérifiez la date de naissance.';
+  }
+  if (valeurs.adresse.length < 2 || valeurs.adresse.length > 200) {
+    erreurs.adresse = 'Indiquez l’adresse (2 à 200 caractères).';
+  }
+  if (valeurs.fonction.length < 2 || valeurs.fonction.length > 80) {
+    erreurs.fonction = 'Indiquez la fonction (2 à 80 caractères).';
+  }
+  if (valeurs.grade.length < 2 || valeurs.grade.length > 80) {
+    erreurs.grade = 'Indiquez le grade (2 à 80 caractères).';
+  }
+  if (valeurs.service.length < 2 || valeurs.service.length > 100) {
+    erreurs.service = 'Indiquez le service d’affectation (2 à 100 caractères).';
+  }
+  if (!CATEGORIES.includes(valeurs.categorie)) {
+    erreurs.categorie = 'Choisissez une catégorie.';
+  }
+  if (!/^[A-Z0-9][A-Z0-9._/ -]{1,29}$/.test(valeurs.matricule)) {
+    erreurs.matricule =
+      'Matricule invalide (2 à 30 caractères : lettres, chiffres, espace, point, tiret, barre oblique ou souligné).';
+  }
+  const anneeMax = Number(aujourdHui.slice(0, 4)) + 1;
+  if (
+    !Number.isInteger(valeurs.anneeEngagement) ||
+    valeurs.anneeEngagement < 1950 ||
+    valeurs.anneeEngagement > anneeMax
+  ) {
+    erreurs.anneeEngagement = `Indiquez une année d’engagement valide (1950 à ${anneeMax}).`;
+  }
+  if (valeurs.emailPro && (valeurs.emailPro.length > 120 || !EMAIL_REGEX.test(valeurs.emailPro))) {
+    erreurs.emailPro = 'Adresse e-mail professionnelle invalide.';
+  }
+  if (valeurs.consentementEmail && !valeurs.emailPro) {
+    erreurs.emailPro = 'Indiquez l’e-mail professionnel pour autoriser son affichage.';
+  }
+  if (!dateIsoValide(valeurs.dateDelivrance)) {
+    erreurs.dateDelivrance = 'Indiquez une date de délivrance valide.';
+  }
+  if (!valeurs.consentementPhoto) {
+    erreurs.consentementPhoto = 'Le consentement de l’agent pour sa photo est requis.';
+  }
+  if (!valeurs.consentementDonnees) {
+    erreurs.consentementDonnees = 'Le consentement de l’agent pour ses données est requis.';
+  }
+
+  return { valide: Object.keys(erreurs).length === 0, erreurs, valeurs };
+}
+
+// Champs recopiés dans la fiche publique de vérification.
+// JAMAIS l'adresse personnelle ni la date de naissance.
+export function fichePublique(fiche, nomRecteur = '') {
+  return {
+    verificationId: fiche.verificationId,
+    photoUrl: fiche.photoUrl || '',
+    nom: nomComplet(fiche),
+    matricule: fiche.matricule,
+    fonction: fiche.fonction,
+    grade: fiche.grade,
+    service: fiche.service,
+    categorie: fiche.categorie,
+    numeroCarte: fiche.numeroCarte,
+    anneeAcademique: fiche.anneeAcademique,
+    anneeEngagement: fiche.anneeEngagement,
+    emailPro: fiche.consentementEmail ? fiche.emailPro || '' : '',
+    dateDelivrance: fiche.dateDelivrance,
+    dateExpiration: fiche.dateExpiration,
+    statut: fiche.statut,
+    nomRecteur: nettoyer(nomRecteur),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Réglages                                                            */
+/* ------------------------------------------------------------------ */
+
+export const REGLAGES_DEFAUT = {
+  dureeValidite: 12,
+  afficherAnnee: true,
+  nomRecteur: '',
+  adresses:
+    'Lwama 1 ; Lwama 2, route Lokando ; avenue Inga, commune de Kasuku (Kindu, Province du Maniema, RDC).',
+  siteWeb: 'https://univ-kindu.ac.cd',
+  adresseVerification: 'https://unikicartes.web.app',
+};
+
+function urlValide(valeur, { httpsSeulement = false } = {}) {
+  try {
+    const url = new URL(valeur);
+    if (httpsSeulement) return url.protocol === 'https:';
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export function validerReglages(brut = {}) {
+  const erreurs = {};
+  const valeurs = {
+    dureeValidite: Number.parseInt(String(brut.dureeValidite ?? '').trim(), 10),
+    afficherAnnee: Boolean(brut.afficherAnnee),
+    nomRecteur: nettoyer(brut.nomRecteur),
+    adresses: String(brut.adresses ?? '').replace(/[ \t]+$/gm, '').trim(),
+    siteWeb: nettoyer(brut.siteWeb),
+    adresseVerification: nettoyer(brut.adresseVerification),
+  };
+
+  if (
+    !Number.isInteger(valeurs.dureeValidite) ||
+    valeurs.dureeValidite < 1 ||
+    valeurs.dureeValidite > 120
+  ) {
+    erreurs.dureeValidite = 'Indiquez une durée entre 1 et 120 mois.';
+  }
+  if (valeurs.nomRecteur.length > 120) {
+    erreurs.nomRecteur = 'Le nom du Recteur ne doit pas dépasser 120 caractères.';
+  }
+  if (valeurs.adresses.length > 500) {
+    erreurs.adresses = 'Les adresses ne doivent pas dépasser 500 caractères.';
+  }
+  if (!urlValide(valeurs.siteWeb, { httpsSeulement: false })) {
+    erreurs.siteWeb = 'Indiquez une adresse web valide (https://…).';
+  }
+  if (valeurs.siteWeb.length > 200) {
+    erreurs.siteWeb = 'L’adresse du site web est trop longue.';
+  }
+  if (!urlValide(valeurs.adresseVerification, { httpsSeulement: false })) {
+    erreurs.adresseVerification =
+      'Indiquez l’adresse de base du code QR, par exemple https://unikicartes.web.app.';
+  }
+  if (valeurs.adresseVerification.length > 200) {
+    erreurs.adresseVerification = 'L’adresse de vérification est trop longue.';
+  }
+
+  return { valide: Object.keys(erreurs).length === 0, erreurs, valeurs };
+}

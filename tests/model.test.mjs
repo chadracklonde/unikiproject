@@ -1,22 +1,215 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loginEmail, cardState, verificationUrl, roleLabel, ROLES } from '../src/model.js';
+import {
+  ROLES,
+  ajouterMois,
+  anneeAcademique,
+  cardState,
+  dateIsoAujourdHui,
+  dateIsoValide,
+  fichePublique,
+  loginEmail,
+  matriculeKey,
+  nomComplet,
+  normaliserMatricule,
+  normaliserTexte,
+  roleLabel,
+  statutLabel,
+  validerFiche,
+  validerReglages,
+  verificationUrl
+} from '../src/model.js';
 
 test('connexion', () => {
   assert.equal(loginEmail(' Jean.K '), 'jean.k@uniki.local');
   assert.throws(() => loginEmail('a b'));
 });
+
 test('état de la carte', () => {
   const now = new Date('2027-01-10T12:00:00Z');
   assert.equal(cardState({ statut: 'valide', dateExpiration: '2027-09-30' }, now), 'valide');
-  assert.equal(cardState({ statut: 'valide', dateExpiration: '2026-12-31' }, now), 'expiree');
+  assert.equal(cardState({ statut: 'validee', dateExpiration: '2027-09-30' }, now), 'valide');
+  assert.equal(cardState({ statut: 'imprimee', dateExpiration: '2027-09-30' }, now), 'valide');
+  assert.equal(cardState({ statut: 'validee', dateExpiration: '2026-12-31' }, now), 'expiree');
+  assert.equal(cardState({ statut: 'imprimee', dateExpiration: '2026-12-31' }, now), 'expiree');
+  assert.equal(cardState({ statut: 'brouillon', dateExpiration: '2027-09-30' }, now), 'brouillon');
   assert.equal(cardState({ statut: 'perdue', dateExpiration: '2027-09-30' }, now), 'perdue');
+  assert.equal(cardState({ statut: 'suspendue', dateExpiration: '2027-09-30' }, now), 'suspendue');
+  assert.equal(cardState({ statut: 'annulee', dateExpiration: '2027-09-30' }, now), 'annulee');
   assert.equal(cardState({ statut: 'valide' }, now), 'inconnue');
+  assert.equal(cardState({}, now), 'inconnue');
 });
-test('adresse du QR', () => assert.equal(verificationUrl('https://x.cd/', 'ab'), 'https://x.cd/v/ab'));
-test('rôles autorisés', () => {
+
+test('libellés et rôles', () => {
   assert.deepEqual(ROLES, ['admin', 'saisie']);
   assert.equal(roleLabel('admin'), 'Administrateur');
   assert.equal(roleLabel('saisie'), 'Agent de saisie');
   assert.equal(roleLabel('autre'), '');
+  assert.equal(statutLabel('brouillon'), 'Brouillon');
+  assert.equal(statutLabel('validee'), 'Validée');
+  assert.equal(statutLabel('imprimee'), 'Imprimée');
+  assert.equal(statutLabel('expiree'), 'Expirée');
+  assert.equal(statutLabel('inconnu'), 'inconnu');
+});
+
+test('adresse du QR', () => {
+  assert.equal(verificationUrl('https://x.cd/', 'ab'), 'https://x.cd/v/ab');
+  assert.equal(verificationUrl('https://x.cd', 'ab'), 'https://x.cd/v/ab');
+});
+
+test('dates : validation et ajout de mois', () => {
+  assert.equal(dateIsoValide('2026-12-27'), true);
+  assert.equal(dateIsoValide('2026-02-29'), false);
+  assert.equal(dateIsoValide('2024-02-29'), true);
+  assert.equal(dateIsoValide('27/12/2026'), false);
+  assert.equal(dateIsoValide(''), false);
+
+  assert.equal(ajouterMois('2026-12-27', 12), '2027-12-27');
+  assert.equal(ajouterMois('2026-01-31', 1), '2026-02-28');
+  assert.equal(ajouterMois('2024-01-31', 1), '2024-02-29');
+  assert.equal(ajouterMois('2026-11-30', 3), '2027-02-28');
+  assert.equal(dateIsoAujourdHui(new Date(2026, 11, 27, 10, 0, 0)), '2026-12-27');
+});
+
+test('année académique', () => {
+  assert.equal(anneeAcademique('2026-09-01'), '2026-2027');
+  assert.equal(anneeAcademique('2026-12-27'), '2026-2027');
+  assert.equal(anneeAcademique('2027-01-15'), '2026-2027');
+  assert.equal(anneeAcademique('2027-08-31'), '2026-2027');
+  assert.equal(anneeAcademique('2027-09-01'), '2027-2028');
+  assert.equal(anneeAcademique('invalide'), '');
+});
+
+test('nom complet et normalisation', () => {
+  assert.equal(nomComplet({ nom: ' KASONGO ', postnom: '', prenom: 'Jean  Paul' }), 'KASONGO Jean Paul');
+  assert.equal(nomComplet({ nom: 'KASONGO', postnom: 'MUKENDI', prenom: 'Jean' }), 'KASONGO MUKENDI Jean');
+  assert.equal(normaliserMatricule(' mat-001 '), 'MAT-001');
+  assert.equal(normaliserTexte('KASONGO Éléonore'), 'kasongo eleonore');
+});
+
+test('empreinte de matricule stable', async () => {
+  const a = await matriculeKey(' mat-001 ');
+  const b = await matriculeKey('MAT-001');
+  const c = await matriculeKey('MAT-002');
+  assert.equal(a, b);
+  assert.notEqual(a, c);
+  assert.match(a, /^[0-9a-f]{64}$/);
+});
+
+const FICHE_BRUTE = {
+  nom: 'KASONGO',
+  postnom: 'MUKENDI',
+  prenom: 'Jean',
+  dateNaissance: '1985-04-12',
+  adresse: '12, avenue du Marché, Kindu',
+  fonction: 'Professeur',
+  grade: 'Professeur ordinaire',
+  service: 'Faculté des sciences',
+  categorie: 'academique',
+  matricule: ' mat-001 ',
+  anneeEngagement: '2010',
+  emailPro: 'Jean.Kasongo@univ-kindu.ac.cd',
+  consentementEmail: true,
+  consentementPhoto: true,
+  consentementDonnees: true,
+  dateDelivrance: '2026-12-27'
+};
+
+test('validation de la fiche : cas valide et nettoyage', () => {
+  const resultat = validerFiche(FICHE_BRUTE, { aujourdHui: '2026-12-27' });
+  assert.equal(resultat.valide, true);
+  assert.deepEqual(resultat.erreurs, {});
+  assert.equal(resultat.valeurs.matricule, 'MAT-001');
+  assert.equal(resultat.valeurs.emailPro, 'jean.kasongo@univ-kindu.ac.cd');
+  assert.equal(resultat.valeurs.anneeEngagement, 2010);
+  assert.equal(resultat.valeurs.consentementEmail, true);
+});
+
+test('validation de la fiche : erreurs usuelles', () => {
+  const vide = validerFiche({}, { aujourdHui: '2026-12-27' });
+  assert.equal(vide.valide, false);
+  for (const champ of [
+    'nom',
+    'prenom',
+    'dateNaissance',
+    'adresse',
+    'fonction',
+    'grade',
+    'service',
+    'categorie',
+    'matricule',
+    'anneeEngagement',
+    'dateDelivrance',
+    'consentementPhoto',
+    'consentementDonnees'
+  ]) {
+    assert.ok(vide.erreurs[champ], `erreur attendue pour ${champ}`);
+  }
+
+  const futur = validerFiche({ ...FICHE_BRUTE, dateNaissance: '2027-01-01' }, { aujourdHui: '2026-12-27' });
+  assert.ok(futur.erreurs.dateNaissance);
+
+  const emailSansAccord = validerFiche({ ...FICHE_BRUTE, emailPro: 'pas-un-email' });
+  assert.ok(emailSansAccord.erreurs.emailPro);
+
+  const accordSansEmail = validerFiche({ ...FICHE_BRUTE, emailPro: '', consentementEmail: true });
+  assert.ok(accordSansEmail.erreurs.emailPro);
+
+  const sansAccord = validerFiche({ ...FICHE_BRUTE, emailPro: '', consentementEmail: false });
+  assert.equal(sansAccord.valide, true);
+
+  const matriculeInvalide = validerFiche({ ...FICHE_BRUTE, matricule: 'M' });
+  assert.ok(matriculeInvalide.erreurs.matricule);
+
+  const anneeInvalide = validerFiche({ ...FICHE_BRUTE, anneeEngagement: '1940' });
+  assert.ok(anneeInvalide.erreurs.anneeEngagement);
+});
+
+test('fiche publique : jamais l’adresse ni la date de naissance', () => {
+  const fiche = {
+    ...FICHE_BRUTE,
+    verificationId: 'abcd',
+    numeroCarte: 'UNIKI-2026-00001',
+    anneeAcademique: '2026-2027',
+    statut: 'brouillon',
+    photoUrl: 'https://exemple.test/photo.jpg',
+    dateExpiration: '2027-12-27',
+    consentementEmail: true,
+    emailPro: 'jean.kasongo@univ-kindu.ac.cd'
+  };
+  const publique = fichePublique(fiche, ' Prof. Mushagalusa ');
+  assert.equal(publique.nom, 'KASONGO MUKENDI Jean');
+  assert.equal(publique.emailPro, 'jean.kasongo@univ-kindu.ac.cd');
+  assert.equal(publique.nomRecteur, 'Prof. Mushagalusa');
+  assert.equal('adresse' in publique, false);
+  assert.equal('dateNaissance' in publique, false);
+  assert.equal('matricule' in publique, true);
+
+  const sansAccord = fichePublique({ ...fiche, consentementEmail: false }, '');
+  assert.equal(sansAccord.emailPro, '');
+  assert.equal('adresse' in sansAccord, false);
+});
+
+test('validation des réglages', () => {
+  const valides = validerReglages({
+    dureeValidite: '24',
+    afficherAnnee: true,
+    nomRecteur: 'Prof. Mushagalusa',
+    adresses: 'Lwama 1 ; avenue Inga',
+    siteWeb: 'https://univ-kindu.ac.cd',
+    adresseVerification: 'https://unikicartes.web.app'
+  });
+  assert.equal(valides.valide, true);
+  assert.equal(valides.valeurs.dureeValidite, 24);
+
+  const invalides = validerReglages({
+    dureeValidite: '0',
+    siteWeb: 'javascript:alert(1)',
+    adresseVerification: 'pas une adresse'
+  });
+  assert.equal(invalides.valide, false);
+  assert.ok(invalides.erreurs.dureeValidite);
+  assert.ok(invalides.erreurs.siteWeb);
+  assert.ok(invalides.erreurs.adresseVerification);
+  assert.equal(validerReglages({ ...valides.valeurs, dureeValidite: 121 }).valide, false);
 });

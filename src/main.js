@@ -9,6 +9,11 @@ import {
 } from './auth.js';
 import { loginEmail, roleLabel } from './model.js';
 import { escapeHtml, icon } from './ui.js';
+import { consumeFlash } from './flash.js';
+import { vueAgents } from './views/agents.js';
+import { vueFormulaireAgent } from './views/agent-form.js';
+import { vueReglages } from './views/reglages.js';
+import { vueJournal } from './views/journal.js';
 
 const root = document.querySelector('#app');
 
@@ -47,6 +52,12 @@ window.addEventListener('popstate', () => {
   currentPath = normaliserChemin(window.location.pathname);
   focusApresRendu = true;
   rendre();
+});
+
+window.addEventListener('uniki:naviguer', (event) => {
+  const detail = event.detail || {};
+  if (!detail.chemin) return;
+  naviguer(detail.chemin, { remplacer: Boolean(detail.remplacer) });
 });
 
 document.addEventListener('click', (event) => {
@@ -95,7 +106,9 @@ subscribeAuth((nouvelEtat) => {
       currentPath = '/';
       window.history.replaceState({}, '', '/');
     }
-  } else if (!currentPath.startsWith('/v/') && currentPath !== '/connexion') {
+  } else if (authState.ready && !currentPath.startsWith('/v/') && currentPath !== '/connexion') {
+    // Ne rediriger qu'une fois l'état d'authentification connu, pour préserver
+    // un lien direct (par exemple /agents/… ou /reglages) après rechargement.
     currentPath = '/connexion';
     window.history.replaceState({}, '', '/connexion');
   }
@@ -430,6 +443,7 @@ function afficherApplication() {
   const nomUtilisateur = user.email ? user.email.split('@')[0] : 'utilisateur';
   const elementsNavigation = NAVIGATION.filter((element) => element.roles.includes(role));
   const page = resoudrePage(role, nomUtilisateur);
+  const flash = consumeFlash();
 
   document.title = `${page.titre} — UNIKI`;
 
@@ -462,6 +476,11 @@ function afficherApplication() {
       </header>
 
       <main id="contenu" class="contenu-application">
+        ${
+          flash
+            ? `<div class="alerte alerte-${flash.type === 'erreur' ? 'erreur' : 'succes'}" role="${flash.type === 'erreur' ? 'alert' : 'status'}">${icon(flash.type === 'erreur' ? 'alert' : 'check')}<p>${escapeHtml(flash.texte)}</p></div>`
+            : ''
+        }
         ${page.html}
       </main>
 
@@ -474,6 +493,8 @@ function afficherApplication() {
         ${elementsNavigation.map((element) => lienNavigation(element, true)).join('')}
       </nav>
     </div>`;
+
+  if (typeof page.monter === 'function') page.monter();
 }
 
 function lienNavigation(element, mobile = false) {
@@ -490,34 +511,20 @@ function lienNavigation(element, mobile = false) {
 
 function resoudrePage(role, nomUtilisateur) {
   if (currentPath === '/') return pageAccueil(role, nomUtilisateur);
-  if (currentPath === '/agents') {
-    return pageEnPreparation({
-      surtitre: 'Fiches des agents',
-      titre: 'Fiches des agents',
-      description:
-        'Création, recherche et mise à jour des fiches avec photo, matricule unique et numéro de carte automatique.',
-      icone: 'agents'
-    });
+  if (currentPath === '/agents') return vueAgents();
+  if (currentPath === '/agents/nouveau') return vueFormulaireAgent();
+  if (currentPath.startsWith('/agents/')) {
+    const id = decodeURIComponent(currentPath.slice('/agents/'.length));
+    if (!id || id.includes('/')) return pageIntrouvable();
+    return vueFormulaireAgent({ id });
   }
   if (currentPath === '/journal') {
     if (role !== 'admin') return pageAccesRefuse();
-    return pageEnPreparation({
-      surtitre: 'Administration',
-      titre: 'Journal des actions',
-      description:
-        'Créations, modifications, impressions et changements de statut : qui a fait quoi, et quand.',
-      icone: 'journal'
-    });
+    return vueJournal();
   }
   if (currentPath === '/reglages') {
     if (role !== 'admin') return pageAccesRefuse();
-    return pageEnPreparation({
-      surtitre: 'Administration',
-      titre: 'Réglages',
-      description:
-        'Durée de validité, année académique, signature et sceau du Recteur, adresses et coordonnées de l’Université.',
-      icone: 'reglages'
-    });
+    return vueReglages();
   }
   return pageIntrouvable();
 }

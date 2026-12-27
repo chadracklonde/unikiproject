@@ -18,8 +18,47 @@ const paths = {
   alert:
     '<path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
   user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-  arrowRight: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>'
+  arrowRight: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+  plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+  camera:
+    '<path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  upload: '<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 20h16"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  refresh:
+    '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
+  filter: '<path d="M3 5h18"/><path d="M6 12h12"/><path d="M10 19h4"/>'
 };
+
+export function formatDateFr(valeur) {
+  if (!valeur) return '';
+  let date;
+  if (valeur instanceof Date) {
+    date = valeur;
+  } else {
+    const texte = String(valeur);
+    date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(texte) ? `${texte}T12:00:00` : texte);
+  }
+  if (Number.isNaN(date.getTime())) return String(valeur);
+  return new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  }).format(date);
+}
+
+export function formatDateHeureFr(date) {
+  if (!date) return '';
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(d);
+}
 
 export function icon(name, extraClass = '') {
   const content = paths[name] || '';

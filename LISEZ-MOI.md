@@ -4,16 +4,28 @@ Application des cartes de service de l’**Université de Kindu** : fiches des a
 
 ## État actuel
 
-Le socle est en place :
+Le socle et le module **fiches des agents** sont en place :
 
 - application web installable (PWA) avec Vite ;
 - connexion par nom d’utilisateur et mot de passe Firebase (`<nom>@uniki.local`) ;
 - rôles `admin` et `saisie` par custom claims, inscription libre désactivée ;
 - page d’accueil, navigation mobile et pages réservées aux rôles ;
 - scripts d’attribution des rôles et de création des comptes de démonstration ;
-- configuration des émulateurs Firebase.
+- configuration des émulateurs Firebase ;
+- **fiches des agents** : création, modification, recherche (insensible aux accents) et filtres par statut et catégorie ;
+- photo prise dans l’application ou choisie dans un fichier, recadrage au format 35 × 45 mm sur fond blanc, sans retouche du visage ni détourage automatique ; original privé et copie publique séparés ;
+- numéro de carte automatique et séquentiel (`UNIKI-AAAA-00001`), matricule unique protégé par transaction, dates de délivrance/expiration et année académique calculées ;
+- fiche privée `agents/{id}` et fiche publique `verifications/{verificationId}` (sans adresse ni date de naissance), journal des actions et règles de sécurité testées ;
+- **réglages** (administrateur) : durée de validité, affichage de l’année, nom du Recteur, adresses, site web et adresse de base du code QR ;
+- **journal** (administrateur) : consultation des 100 dernières actions, en ajout seul.
 
-Les modules **fiches agents**, **carte et QR**, **vérification publique**, **impression** et **journal** sont en préparation.
+Les modules **carte et QR (impression)**, **vérification publique** et **changements de statut/impression** restent à construire.
+
+### Statuts d’une carte
+
+Cycle enregistré : `brouillon` → `validee` → `imprimee`, puis `suspendue`, `perdue` ou `annulee`. Le statut `expiree` est calculé à la consultation selon la date d’expiration. Seul l’administrateur valide, suspend, déclare perdue ou annule une carte ; l’agent de saisie peut passer une carte validée en imprimée et remettre en validée une fiche imprimée corrigée (réimpression obligatoire). Une fiche suspendue, perdue ou annulée n’est modifiable que par l’administrateur et ne peut pas être supprimée.
+
+La durée de validité réglée par l’administrateur s’applique aux nouvelles cartes et n’est pas imprimée sur la carte ; la modifier ne change ni les cartes existantes ni les codes QR.
 
 ## Prérequis
 
@@ -100,12 +112,15 @@ La configuration web Firebase n’est pas un secret, mais les **clés de compte 
 ## Tests et vérifications
 
 ```bash
-npm test          # tests unitaires (node --test)
-npm run build     # vérifie la compilation de production et la PWA
-npm run preview   # sert le dossier dist compilé
+npm test            # tests unitaires (node --test)
+npm run build       # vérifie la compilation de production et la PWA
+npm run preview     # sert le dossier dist compilé
+npm run test:rules  # tests des règles Firestore et Storage sur les émulateurs
 ```
 
-Les tests des règles de sécurité avec les émulateurs seront ajoutés avec les règles complètes (`npm run test:rules`).
+`npm run test:rules` démarre seul les émulateurs Auth, Firestore et Storage, exécute les tests puis les arrête. Il vérifie notamment : accès anonyme refusé, lecture d’une seule fiche publique, création et modification des fiches, champs immuables, transitions de statut selon le rôle, absence de fuite de l’adresse et de la date de naissance, journal en ajout seul, réglages réservés à l’administrateur, compteur de numéros et verrous de matricule, contrôle des images dans Storage.
+
+Pour un essai manuel, les émulateurs et l’application démarrent avec `npm run emulators`, `npm run emulators:seed` et `npm run dev`. Les données des émulateurs sont fictives et repartent de zéro à chaque redémarrage (sauf export configuré) ; relancez `npm run emulators:seed` après chaque démarrage.
 
 ## Règles du projet
 

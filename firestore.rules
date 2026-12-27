@@ -1,25 +1,268 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function admin() { return request.auth != null && request.auth.token.role == 'admin'; }
-    function staff() { return request.auth != null && request.auth.token.role in ['admin', 'saisie']; }
-    match /agents/{id} {
-      allow read, create, update: if staff();
+
+    /* ------------------------------------------------------------------ */
+    /* Rôles                                                               */
+    /* ------------------------------------------------------------------ */
+
+    function admin() {
+      return request.auth != null && request.auth.token.role == 'admin';
     }
+
+    function staff() {
+      return request.auth != null && request.auth.token.role in ['admin', 'saisie'];
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Validateurs                                                         */
+    /* ------------------------------------------------------------------ */
+
+    function estTexte(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+
+    function estDate(v) {
+      return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function estEmail(v) {
+      return v is string && v.size() <= 120 && v.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$');
+    }
+
+    function estCategorie(v) {
+      return v in ['academique', 'scientifique', 'administratif'];
+    }
+
+    function estStatut(v) {
+      return v in ['brouillon', 'validee', 'imprimee', 'suspendue', 'perdue', 'annulee'];
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Transitions de statut                                               */
+    /* ------------------------------------------------------------------ */
+
+    function transitionAdmin(ancien, nouveau) {
+      return (ancien == 'brouillon' && nouveau in ['validee', 'annulee'])
+        || (ancien == 'validee' && nouveau in ['suspendue', 'perdue', 'annulee'])
+        || (ancien == 'imprimee' && nouveau in ['suspendue', 'perdue', 'annulee'])
+        || (ancien == 'suspendue' && nouveau in ['validee', 'annulee'])
+        || (ancien == 'perdue' && nouveau == 'annulee');
+    }
+
+    // L'agent de saisie peut imprimer une carte validée (validee → imprimee)
+    // et remettre en « validée » une carte imprimée dont la fiche a été corrigée.
+    function transitionSaisie(ancien, nouveau) {
+      return (ancien == 'validee' && nouveau == 'imprimee')
+        || (ancien == 'imprimee' && nouveau == 'validee');
+    }
+
+    function transitionAutorisee(ancien, nouveau) {
+      return nouveau == ancien
+        || (admin() && transitionAdmin(ancien, nouveau))
+        || (staff() && transitionSaisie(ancien, nouveau));
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Fiches des agents (privé)                                           */
+    /* ------------------------------------------------------------------ */
+
+    function ficheValide(d) {
+      return d.keys().hasOnly([
+          'nom', 'postnom', 'prenom', 'dateNaissance', 'adresse', 'fonction', 'grade',
+          'service', 'categorie', 'matricule', 'numeroCarte', 'anneeEngagement',
+          'emailPro', 'consentementEmail', 'consentementPhoto', 'consentementDonnees',
+          'dateDelivrance', 'dateExpiration', 'anneeAcademique', 'statut',
+          'verificationId', 'photoUrl', 'photoChemin', 'photoOriginalChemin',
+          'creePar', 'creeLe', 'modifiePar', 'modifieLe'
+        ])
+        && d.keys().hasAll([
+          'nom', 'postnom', 'prenom', 'dateNaissance', 'adresse', 'fonction', 'grade',
+          'service', 'categorie', 'matricule', 'numeroCarte', 'anneeEngagement',
+          'emailPro', 'consentementEmail', 'consentementPhoto', 'consentementDonnees',
+          'dateDelivrance', 'dateExpiration', 'anneeAcademique', 'statut',
+          'verificationId', 'photoUrl', 'photoChemin', 'photoOriginalChemin',
+          'creePar', 'creeLe', 'modifiePar', 'modifieLe'
+        ])
+        && estTexte(d.nom, 2, 60)
+        && d.postnom is string && d.postnom.size() <= 60
+        && estTexte(d.prenom, 2, 60)
+        && estDate(d.dateNaissance)
+        && estTexte(d.adresse, 2, 200)
+        && estTexte(d.fonction, 2, 80)
+        && estTexte(d.grade, 2, 80)
+        && estTexte(d['service'], 2, 100)
+        && estCategorie(d.categorie)
+        && estTexte(d.matricule, 2, 30)
+        && estTexte(d.numeroCarte, 5, 40)
+        && d.anneeEngagement is int && d.anneeEngagement >= 1950 && d.anneeEngagement <= 2100
+        && d.emailPro is string && d.emailPro.size() <= 120
+        && (d.emailPro == '' ? true : estEmail(d.emailPro))
+        && d.consentementEmail is bool
+        && d.consentementPhoto is bool
+        && d.consentementDonnees is bool
+        && (d.consentementEmail == false || estEmail(d.emailPro))
+        && estDate(d.dateDelivrance)
+        && estDate(d.dateExpiration)
+        && estTexte(d.anneeAcademique, 7, 9)
+        && estStatut(d.statut)
+        && estTexte(d.verificationId, 16, 40)
+        && estTexte(d.photoUrl, 10, 1000)
+        && estTexte(d.photoChemin, 5, 300)
+        && estTexte(d.photoOriginalChemin, 5, 300)
+        && estTexte(d.creePar, 1, 80)
+        && d.creeLe is timestamp
+        && estTexte(d.modifiePar, 1, 80)
+        && d.modifieLe is timestamp;
+    }
+
+    match /agents/{id} {
+      allow read: if staff();
+      allow create: if staff()
+        && ficheValide(request.resource.data)
+        && request.resource.data.statut == 'brouillon'
+        && request.resource.data.creePar == request.auth.uid
+        && request.resource.data.creeLe == request.time
+        && request.resource.data.modifiePar == request.auth.uid
+        && request.resource.data.modifieLe == request.time;
+      allow update: if staff()
+        && ficheValide(request.resource.data)
+        && request.resource.data.verificationId == resource.data.verificationId
+        && request.resource.data.numeroCarte == resource.data.numeroCarte
+        && request.resource.data.creePar == resource.data.creePar
+        && request.resource.data.creeLe == resource.data.creeLe
+        && request.resource.data.modifiePar == request.auth.uid
+        && request.resource.data.modifieLe == request.time
+        && (resource.data.statut in ['brouillon', 'validee', 'imprimee'] || admin())
+        && transitionAutorisee(resource.data.statut, request.resource.data.statut);
+      allow delete: if false;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Fiches publiques de vérification                                    */
+    /* ------------------------------------------------------------------ */
+
+    function verificationValide(d) {
+      return d.keys().hasOnly([
+          'verificationId', 'photoUrl', 'nom', 'matricule', 'fonction', 'grade',
+          'service', 'categorie', 'numeroCarte', 'anneeAcademique', 'anneeEngagement',
+          'emailPro', 'dateDelivrance', 'dateExpiration', 'statut', 'nomRecteur'
+        ])
+        && d.keys().hasAll([
+          'verificationId', 'photoUrl', 'nom', 'matricule', 'fonction', 'grade',
+          'service', 'categorie', 'numeroCarte', 'anneeAcademique', 'anneeEngagement',
+          'emailPro', 'dateDelivrance', 'dateExpiration', 'statut', 'nomRecteur'
+        ])
+        && estTexte(d.verificationId, 16, 40)
+        && d.photoUrl is string && d.photoUrl.size() <= 1000
+        && estTexte(d.nom, 2, 180)
+        && estTexte(d.matricule, 2, 30)
+        && estTexte(d.fonction, 2, 80)
+        && estTexte(d.grade, 2, 80)
+        && estTexte(d['service'], 2, 100)
+        && estCategorie(d.categorie)
+        && estTexte(d.numeroCarte, 5, 40)
+        && estTexte(d.anneeAcademique, 7, 9)
+        && d.anneeEngagement is int && d.anneeEngagement >= 1950 && d.anneeEngagement <= 2100
+        && d.emailPro is string && d.emailPro.size() <= 120
+        && (d.emailPro == '' ? true : estEmail(d.emailPro))
+        && estDate(d.dateDelivrance)
+        && estDate(d.dateExpiration)
+        && estStatut(d.statut)
+        && d.nomRecteur is string && d.nomRecteur.size() <= 120;
+    }
+
     match /verifications/{id} {
+      // Lecture d'une seule fiche par son identifiant aléatoire, sans liste.
       allow get: if true;
       allow list: if false;
-      allow create: if staff() && !request.resource.data.keys().hasAny(['adresse', 'dateNaissance']);
-      allow update: if staff() && !request.resource.data.keys().hasAny(['adresse', 'dateNaissance']);
+      allow create: if staff()
+        && verificationValide(request.resource.data)
+        && request.resource.data.verificationId == id
+        && request.resource.data.statut == 'brouillon';
+      allow update: if staff()
+        && verificationValide(request.resource.data)
+        && request.resource.data.verificationId == id
+        && (resource.data.statut in ['brouillon', 'validee', 'imprimee'] || admin())
+        && transitionAutorisee(resource.data.statut, request.resource.data.statut);
+      allow delete: if false;
     }
-    match /reglages/{id} {
+
+    /* ------------------------------------------------------------------ */
+    /* Réglages (administrateur)                                           */
+    /* ------------------------------------------------------------------ */
+
+    function reglagesValides(d) {
+      return d.keys().hasOnly([
+          'dureeValidite', 'afficherAnnee', 'nomRecteur', 'adresses',
+          'siteWeb', 'adresseVerification', 'modifiePar', 'modifieLe'
+        ])
+        && d.keys().hasAll([
+          'dureeValidite', 'afficherAnnee', 'nomRecteur', 'adresses',
+          'siteWeb', 'adresseVerification', 'modifiePar', 'modifieLe'
+        ])
+        && d.dureeValidite is int && d.dureeValidite >= 1 && d.dureeValidite <= 120
+        && d.afficherAnnee is bool
+        && d.nomRecteur is string && d.nomRecteur.size() <= 120
+        && d.adresses is string && d.adresses.size() <= 500
+        && estTexte(d.siteWeb, 8, 200) && d.siteWeb.matches('^https?://[^ ]+$')
+        && estTexte(d.adresseVerification, 8, 200)
+        && d.adresseVerification.matches('^https?://[^ ]+$')
+        && d.modifiePar == request.auth.uid
+        && d.modifieLe == request.time;
+    }
+
+    match /reglages/general {
       allow read: if staff();
-      allow write: if admin();
+      allow create, update: if admin() && reglagesValides(request.resource.data);
+      allow delete: if false;
     }
+
+    /* ------------------------------------------------------------------ */
+    /* Journal (ajout seul)                                                */
+    /* ------------------------------------------------------------------ */
+
+    function journalValide(d) {
+      return d.keys().hasOnly(['acteur', 'action', 'agentId', 'date'])
+        && d.keys().hasAll(['acteur', 'action', 'agentId', 'date'])
+        && d.acteur == request.auth.uid
+        && estTexte(d.action, 3, 40)
+        && (d.agentId == null || estTexte(d.agentId, 1, 60))
+        && d.date == request.time;
+    }
+
     match /journal/{id} {
-      allow create: if staff() && request.resource.data.acteur == request.auth.uid
-                    && request.resource.data.date == request.time;
+      allow create: if staff() && journalValide(request.resource.data);
       allow read: if admin();
+      allow update, delete: if false;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Compteur des numéros de carte et verrous de matricule               */
+    /* ------------------------------------------------------------------ */
+
+    match /compteurs/cartes {
+      allow read: if staff();
+      allow create: if staff()
+        && request.resource.data.keys().hasOnly(['valeur'])
+        && request.resource.data.valeur == 1;
+      allow update: if staff()
+        && request.resource.data.keys().hasOnly(['valeur'])
+        && request.resource.data.valeur == resource.data.valeur + 1;
+      allow delete: if false;
+    }
+
+    // Chaque matricule est verrouillé par un document dont l'identifiant est
+    // l'empreinte SHA-256 du matricule normalisé. La transaction client vérifie
+    // son absence avant création et son appartenance avant suppression.
+    match /matricules/{cle} {
+      allow read: if staff();
+      allow create: if staff()
+        && request.resource.data.keys().hasOnly(['agentId', 'matricule'])
+        && estTexte(request.resource.data.agentId, 1, 60)
+        && estTexte(request.resource.data.matricule, 2, 30);
+      allow update: if false;
+      allow delete: if staff();
     }
   }
 }
