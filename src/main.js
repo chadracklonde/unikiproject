@@ -318,7 +318,7 @@ function afficherConnexion() {
             <p><strong>Mot de passe oublié :</strong> demandez sa réinitialisation à l’administrateur.</p>
           </div>
         </div>
-        <p class="mention-legale">Application développée avec amour en RDC, pour le Service numérique de l’Université de Kindu, par Chadrack Londe, webmaster et conseiller numérique du Recteur – Chef de Service Numérique.</p>
+        <p class="mention-legale">Service numérique · Université de Kindu<br />Made by <a href="https://wa.me/243814479335" target="_blank" rel="noopener noreferrer">Chadrack Londe</a></p>
       </section>
     </main>`;
 
