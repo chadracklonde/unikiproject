@@ -686,3 +686,20 @@ test('signature : lecture par le personnel, écriture par l’administrateur seu
   );
   await assertFails(setDoc(ref(admin()), document({ note: 'en trop' })));
 });
+
+test('impression : la saisie met à jour le nom du Recteur, sauf sur une carte suspendue', async () => {
+  await testEnv.withSecurityRulesDisabled(async (contexte) => {
+    const db = contexte.firestore();
+    await setDoc(doc(db, 'verifications/' + VERIF_ID), verification({ statut: 'imprimee' }));
+    await setDoc(
+      doc(db, 'verifications/' + NOUVEAU_VERIF_ID),
+      verification({ verificationId: NOUVEAU_VERIF_ID, statut: 'suspendue' })
+    );
+  });
+  await assertSucceeds(
+    updateDoc(doc(saisie(), 'verifications/' + VERIF_ID), { nomRecteur: 'Prof. Nouveau' })
+  );
+  await assertFails(
+    updateDoc(doc(saisie(), 'verifications/' + NOUVEAU_VERIF_ID), { nomRecteur: 'Prof. Nouveau' })
+  );
+});

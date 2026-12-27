@@ -68,7 +68,7 @@ export async function listerImpressions(agentId, maximum = 50) {
  * Enregistre un travail d'impression (recto ou verso) et fait passer la carte
  * de « validée » à « imprimée » lors de la première impression.
  */
-export async function enregistrerImpression({ agentId, face, utilisateur }) {
+export async function enregistrerImpression({ agentId, face, utilisateur, nomRecteur = '' }) {
   if (face !== 'recto' && face !== 'verso') {
     throw new Error('Face d’impression invalide.');
   }
@@ -103,9 +103,14 @@ export async function enregistrerImpression({ agentId, face, utilisateur }) {
           modifiePar: utilisateur.uid,
           modifieLe: serverTimestamp(),
         });
-        transaction.update(doc(db, 'verifications', agent.verificationId), {
-          statut: 'imprimee',
-        });
+      }
+      // Au recto, la page de vérification reprend le Recteur imprimé sur la carte.
+      const fichePubliqueMaj = {
+        ...(premiereImpression ? { statut: 'imprimee' } : {}),
+        ...(face === 'recto' ? { nomRecteur: String(nomRecteur).replace(/\s+/g, ' ').trim() } : {}),
+      };
+      if (Object.keys(fichePubliqueMaj).length) {
+        transaction.update(doc(db, 'verifications', agent.verificationId), fichePubliqueMaj);
       }
 
       transaction.set(impressionRef, {

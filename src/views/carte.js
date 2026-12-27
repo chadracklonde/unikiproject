@@ -8,6 +8,7 @@ import {
   listerImpressions,
   remplacerCarte,
 } from '../data/cartes.js';
+import { chargerSignature } from '../data/signature.js';
 import {
   ajusterApercus,
   ajusterCartes,
@@ -16,6 +17,7 @@ import {
 } from '../card.js';
 import {
   cardState,
+  imagesManquantes,
   carteImprimable,
   nomComplet,
   statutLabel,
@@ -42,6 +44,7 @@ async function monterCarte({ id, annonce = null }) {
   let reglages;
   let impressions;
   let carte;
+  let signature;
   try {
     [agent, reglages] = await Promise.all([chargerAgent(id), chargerReglages()]);
     if (!agent) {
@@ -49,10 +52,9 @@ async function monterCarte({ id, annonce = null }) {
       racine.innerHTML = panneauIntrouvable();
       return;
     }
-    [impressions, carte] = await Promise.all([
-      listerImpressions(id),
-      preparerCarte(agent, reglages, { specimen: emulatorMode }),
-    ]);
+    // Sans signature lisible, la page s’arrête : jamais d’impression amputée par erreur.
+    [impressions, signature] = await Promise.all([listerImpressions(id), chargerSignature()]);
+    carte = await preparerCarte(agent, reglages, { specimen: emulatorMode, signature });
   } catch (erreur) {
     if (!document.body.contains(racine)) return;
     racine.innerHTML = panneauErreurChargement(erreur);
@@ -74,6 +76,7 @@ async function monterCarte({ id, annonce = null }) {
     estAdmin,
     annonce,
     specimen: emulatorMode,
+    manquantes: imagesManquantes(signature),
   });
   ajusterCartes(racine);
   ajusterApercus(racine);
@@ -108,14 +111,30 @@ async function monterCarte({ id, annonce = null }) {
     if (zoneEtatImpression) zoneEtatImpression.textContent = 'Préparation de l’impression…';
     const nomFace = face === 'recto' ? 'recto' : 'verso';
     let impressionLancee = false;
+    let reglagesActuels;
 
     try {
-      await preparerFeuilleImpression(face === 'recto' ? carte.recto : carte.verso);
+      // Réglages et signature en vigueur au moment de l’impression.
+      let signatureActuelle;
+      [reglagesActuels, signatureActuelle] = await Promise.all([
+        chargerReglages(),
+        chargerSignature(),
+      ]);
+      const carteActuelle = await preparerCarte(agent, reglagesActuels, {
+        specimen: emulatorMode,
+        signature: signatureActuelle,
+      });
+      await preparerFeuilleImpression(face === 'recto' ? carteActuelle.recto : carteActuelle.verso);
       if (!document.body.contains(racine)) return;
       if (zoneEtatImpression) zoneEtatImpression.textContent = 'Ouverture de la boîte d’impression…';
       window.print();
       impressionLancee = true;
-      await enregistrerImpression({ agentId: agent.id, face, utilisateur });
+      await enregistrerImpression({
+        agentId: agent.id,
+        face,
+        utilisateur,
+        nomRecteur: reglagesActuels.nomRecteur,
+      });
       if (!document.body.contains(racine)) return;
       await monterCarte({ id: agent.id, annonce: `Impression du ${nomFace} enregistrée.` });
     } catch (erreur) {
@@ -259,6 +278,7 @@ function gabaritCarte({
   estAdmin,
   annonce,
   specimen,
+  manquantes = [],
 }) {
   const nom = nomComplet(agent);
   const libelle = etat === 'expiree' ? 'Expirée' : statutLabel(agent.statut);
@@ -317,6 +337,11 @@ function gabaritCarte({
 
     <div class="disposition-carte">
       ${alerteAnnonce}
+      ${
+        manquantes.length
+          ? `<div class="alerte alerte-avertissement" role="status">${icon('alert')}<p>Il manque : ${escapeHtml(manquantes.join(', '))}. La carte sera imprimée avec un espace vide. L’administrateur peut l’importer dans les réglages.</p></div>`
+          : ''
+      }
 
       <section class="panneau panneau-apercu-carte" aria-labelledby="titre-apercu-carte">
         <h2 id="titre-apercu-carte">Aperçu de la carte</h2>
