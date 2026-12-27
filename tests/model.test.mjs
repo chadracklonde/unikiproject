@@ -234,7 +234,6 @@ test('validation de la fiche : erreurs usuelles', () => {
     'service',
     'categorie',
     'matricule',
-    'anneeEngagement',
     'dateDelivrance',
     'consentementPhoto',
     'consentementDonnees'

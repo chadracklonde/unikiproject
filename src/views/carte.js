@@ -556,7 +556,7 @@ function gabaritCarte({
             </div>
             <div>
               <dt>Année d’engagement</dt>
-              <dd>${escapeHtml(agent.anneeEngagement ?? '—')}</dd>
+              <dd>${escapeHtml(agent.anneeEngagement || '—')}</dd>
             </div>
             <div class="info-carte-large">
               <dt>Adresse du code QR</dt>

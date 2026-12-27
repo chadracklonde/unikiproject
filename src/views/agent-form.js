@@ -326,7 +326,6 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin }) {
             label: 'Année d’engagement',
             valeur: valeurs.anneeEngagement,
             type: 'number',
-            requis: true,
             attrs: { min: 1950, max: anneeMax, step: 1, inputmode: 'numeric', placeholder: 'Ex. : 2012' },
           })}
         </div>

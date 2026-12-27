@@ -175,7 +175,9 @@ function htmlFiche(fiche, etat, infos) {
     ['Catégorie du personnel', escapeHtml(categorie)],
     ['Numéro de carte', escapeHtml(fiche.numeroCarte || '—')],
     ['Année académique', escapeHtml(fiche.anneeAcademique || '—')],
-    ['Année d’engagement', escapeHtml(fiche.anneeEngagement ?? '—')],
+    ...(fiche.anneeEngagement
+      ? [['Année d’engagement', escapeHtml(fiche.anneeEngagement)]]
+      : []),
     ['Date de délivrance', escapeHtml(formatDateFr(fiche.dateDelivrance) || '—')],
     ...(fiche.dateExpiration === ''
       ? []

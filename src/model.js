@@ -276,7 +276,9 @@ export function validerFiche(brut = {}, { aujourdHui = dateIsoAujourdHui() } = {
     service: nettoyer(brut.service),
     categorie: String(brut.categorie ?? '').trim(),
     matricule: normaliserMatricule(brut.matricule),
-    anneeEngagement: Number.parseInt(String(brut.anneeEngagement ?? '').trim(), 10),
+    // Facultative : '' quand elle n'est pas connue.
+    anneeEngagement:
+      String(brut.anneeEngagement ?? '').trim() === '' ? '' : Number(brut.anneeEngagement),
     emailPro: nettoyer(brut.emailPro).toLowerCase(),
     consentementEmail: Boolean(brut.consentementEmail),
     consentementPhoto: Boolean(brut.consentementPhoto),
@@ -321,9 +323,10 @@ export function validerFiche(brut = {}, { aujourdHui = dateIsoAujourdHui() } = {
   }
   const anneeMax = Number(aujourdHui.slice(0, 4)) + 1;
   if (
-    !Number.isInteger(valeurs.anneeEngagement) ||
-    valeurs.anneeEngagement < 1950 ||
-    valeurs.anneeEngagement > anneeMax
+    valeurs.anneeEngagement !== '' &&
+    (!Number.isInteger(valeurs.anneeEngagement) ||
+      valeurs.anneeEngagement < 1950 ||
+      valeurs.anneeEngagement > anneeMax)
   ) {
     erreurs.anneeEngagement = `Indiquez une année d’engagement valide (1950 à ${anneeMax}).`;
   }

@@ -812,3 +812,11 @@ async function lire(chemin) {
   await testEnv.withSecurityRulesDisabled(async (c) => { donnees = (await getDoc(doc(c.firestore(), chemin))).data(); });
   return donnees;
 }
+
+test('année d’engagement vide : acceptée sur la fiche et la page publique', async () => {
+  await semerCarte({ statut: 'validee' });
+  await semer('agents/agent-1', fiche({ statut: 'validee', anneeEngagement: '', creeLe: new Date(), modifieLe: new Date() }));
+  await semer('verifications/' + VERIF_ID, { ...(await lire('verifications/' + VERIF_ID)), anneeEngagement: '' });
+  const champs = { statut: 'imprimee', carteImprimee: true };
+  await assertSucceeds(avecPage(saisie(), modifie('saisie1', champs), { statut: 'imprimee' }));
+});

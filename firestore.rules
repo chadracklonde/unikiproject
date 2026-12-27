@@ -112,7 +112,8 @@ service cloud.firestore {
         && estTexte(d['service'], 2, 100)
         && estCategorie(d.categorie)
         && estTexte(d.matricule, 2, 30)
-        && d.anneeEngagement is int && d.anneeEngagement >= 1950 && d.anneeEngagement <= 2100
+        && (d.anneeEngagement == ''
+          || (d.anneeEngagement is int && d.anneeEngagement >= 1950 && d.anneeEngagement <= 2100))
         && d.emailPro is string && d.emailPro.size() <= 120
         && (d.emailPro == '' ? true : estEmail(d.emailPro))
         && d.consentementEmail is bool
@@ -317,7 +318,8 @@ service cloud.firestore {
         && estCategorie(d.categorie)
         && estTexte(d.numeroCarte, 5, 40)
         && estTexte(d.anneeAcademique, 7, 9)
-        && d.anneeEngagement is int && d.anneeEngagement >= 1950 && d.anneeEngagement <= 2100
+        && (d.anneeEngagement == ''
+          || (d.anneeEngagement is int && d.anneeEngagement >= 1950 && d.anneeEngagement <= 2100))
         && d.emailPro is string && d.emailPro.size() <= 120
         && (d.emailPro == '' ? true : estEmail(d.emailPro))
         && estDate(d.dateDelivrance)
