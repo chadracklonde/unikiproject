@@ -2,6 +2,7 @@ import { getAuthState } from '../auth.js';
 import { chargerReglages, enregistrerReglages } from '../data/reglages.js';
 import { REGLAGES_DEFAUT, validerReglages, verificationUrl } from '../model.js';
 import { escapeHtml, icon } from '../ui.js';
+import { monterBlocSignature } from './reglages-signature.js';
 
 export function vueReglages() {
   return {
@@ -37,6 +38,7 @@ async function monter() {
 
   racine.innerHTML = gabarit(reglages);
   brancher(racine, reglages);
+  monterBlocSignature(racine);
 }
 
 function messageErreur(erreur) {
