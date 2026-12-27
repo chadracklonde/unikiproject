@@ -263,6 +263,12 @@ async function monterCarte({ id, annonce = null }) {
   for (const bouton of racine.querySelectorAll('[data-face]')) {
     bouton.addEventListener('click', () => lancerImpression(bouton.dataset.face));
   }
+  for (const bouton of racine.querySelectorAll('[data-apercu]')) {
+    const face = bouton.dataset.apercu;
+    bouton.addEventListener('click', async () => {
+      if (await montrerApercu(face, carte[face])) lancerImpression(face);
+    });
+  }
 
   /* ------------------------ Statut (admin) -------------------------- */
 
@@ -631,9 +637,12 @@ function contenuImpression({ agent, etat, imprimable, estAdmin }) {
         <div class="etape-contenu">
           <h3>Recto</h3>
           <p>Lancez l’impression du recto sur la carte CR80.</p>
-          <button type="button" id="imprimer-recto" class="bouton bouton-principal" data-face="recto">
-            ${icon('printer')} Imprimer le recto
-          </button>
+          <div class="actions-impression">
+            <button type="button" class="bouton bouton-secondaire" data-apercu="recto">Aperçu</button>
+            <button type="button" id="imprimer-recto" class="bouton bouton-principal" data-face="recto">
+              ${icon('printer')} Imprimer le recto
+            </button>
+          </div>
         </div>
       </li>
       <li class="etape-impression">
@@ -641,9 +650,12 @@ function contenuImpression({ agent, etat, imprimable, estAdmin }) {
         <div class="etape-contenu">
           <h3>Verso</h3>
           <p>Retirez la carte, retournez-la et replacez-la dans le bac, puis lancez le verso.</p>
-          <button type="button" id="imprimer-verso" class="bouton bouton-secondaire" data-face="verso">
-            ${icon('printer')} Imprimer le verso
-          </button>
+          <div class="actions-impression">
+            <button type="button" class="bouton bouton-secondaire" data-apercu="verso">Aperçu</button>
+            <button type="button" id="imprimer-verso" class="bouton bouton-secondaire" data-face="verso">
+              ${icon('printer')} Imprimer le verso
+            </button>
+          </div>
         </div>
       </li>
     </ol>
@@ -858,6 +870,32 @@ function demanderConfirmation({ titre, texte, bouton, danger = false, annuler = 
     } else {
       terminer(window.confirm(`${titre}\n\n${texte}`));
     }
+  });
+}
+
+/** Montre une face en grand. Vrai si l’utilisateur demande son impression. */
+function montrerApercu(face, html) {
+  return new Promise((resolve) => {
+    const dialogue = document.createElement('dialog');
+    dialogue.className = 'dialogue-confirmation dialogue-apercu';
+    dialogue.setAttribute('aria-labelledby', 'apercu-titre');
+    dialogue.innerHTML = `
+      <form method="dialog" class="dialogue-contenu">
+        <h2 id="apercu-titre">Aperçu du ${face}</h2>
+        <div class="carte-scene">${html}</div>
+        <div class="dialogue-actions">
+          <button type="submit" value="annuler" class="bouton bouton-secondaire">Fermer</button>
+          <button type="submit" value="confirmer" class="bouton bouton-principal">${icon('printer')} Imprimer le ${face}</button>
+        </div>
+      </form>`;
+    dialogue.addEventListener('close', () => {
+      dialogue.remove();
+      resolve(dialogue.returnValue === 'confirmer');
+    });
+    document.body.appendChild(dialogue);
+    dialogue.showModal();
+    ajusterCartes(dialogue);
+    ajusterApercus(dialogue);
   });
 }
 

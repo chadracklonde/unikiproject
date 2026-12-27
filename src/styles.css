@@ -2617,13 +2617,13 @@ p {
   gap: 12px;
 }
 
-.dialogue-contenu h2 {
+.dialogue-contenu > h2 {
   margin: 0;
   font-size: 19px;
   line-height: 1.3;
 }
 
-.dialogue-contenu p {
+.dialogue-contenu > p {
   margin: 0;
   color: var(--texte-doux);
   font-size: 14.5px;
@@ -2972,3 +2972,8 @@ p {
 .liste-utilisateurs strong { flex: 1 1 10rem; }
 .liste-utilisateurs select { min-height: 2.5rem; }
 a.compte-nom { color: inherit; }
+
+/* Aperçu avant impression */
+.actions-impression { display: flex; flex-wrap: wrap; gap: 0.5rem; width: 100%; }
+.etape-contenu .actions-impression .bouton { width: auto; flex: 1 1 9rem; }
+.dialogue-confirmation.dialogue-apercu { width: min(94vw, 720px); }
