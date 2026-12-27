@@ -1,0 +1,24 @@
+# UNIKI : cartes de service avec code QR (Université de Kindu)
+Projet validé par le Conseil de l'Université, proposé par le service numérique.
+Référence : docs/cahier-des-charges.md, docs/maquette-carte-officiel.png, docs/prompts.md.
+
+## Règles de travail
+- Répondre en français, simplement. Proposer un plan et attendre la validation.
+- Ne jamais déposer dans Git : données ou photos d'agents, mots de passe, clés de compte de service.
+- Données fictives uniquement pour les essais (mention SPÉCIMEN).
+- Tester les règles de sécurité avec les émulateurs avant tout déploiement.
+
+## Technique
+- PWA (Vite), Firebase Auth, Firestore, Storage, Hosting.
+- Connexion : nom d'utilisateur converti en `<nom>@uniki.local` (src/model.js). Inscription libre désactivée. Rôles par custom claims `role` = `admin` ou `saisie` (scripts/set-role.mjs). Mot de passe oublié : réinitialisation par l'administrateur.
+- Impression : Evolis Primacy, CR80 85,6 × 54 mm, recto puis verso (deux travaux d'impression), agent par agent (public/carte.html).
+
+## Données
+- `agents/{id}` (privé) : nom, dateNaissance, adresse, fonction, grade, service, categorie, matricule, numeroCarte, anneeEngagement, emailPro, consentementEmail, dateDelivrance, dateExpiration, verificationId.
+- `verifications/{verificationId}` (public, lecture par identifiant seulement) : photoUrl, nom, matricule, fonction, grade, service, categorie, numeroCarte, anneeAcademique, anneeEngagement, emailPro (si accord), dateDelivrance, dateExpiration, statut, nomRecteur. JAMAIS adresse ni date de naissance.
+- `reglages/general` : dureeValidite, afficherAnnee, nomRecteur, adresses, siteWeb, adresseVerification.
+- `journal/{id}` : acteur, action, agentId, date. Ajout seulement.
+
+## À confirmer avant impression réelle
+- Adresse définitive du code QR (ex. carte.univ-kindu.ac.cd).
+- Année académique sur la carte, mode de signature du Recteur.

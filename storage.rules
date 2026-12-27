@@ -1,0 +1,15 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function staff() { return request.auth != null && request.auth.token.role in ['admin', 'saisie']; }
+    function image() { return request.resource.size < 2 * 1024 * 1024 && request.resource.contentType.matches('image/.*'); }
+    match /originaux/{file} {
+      allow read: if staff();
+      allow write: if staff() && image();
+    }
+    match /public/{file} {
+      allow get: if true;
+      allow write: if staff() && image();
+    }
+  }
+}
