@@ -9,6 +9,11 @@ export const newVerificationId = () => crypto.randomUUID().replaceAll('-', '');
 
 export const verificationUrl = (base, id) => `${String(base || '').replace(/\/+$/, '')}/v/${id}`;
 
+// Numéro de carte séquentiel : « UNIKI-2026-00001 ».
+export function formaterNumeroCarte(valeur, annee) {
+  return `UNIKI-${annee}-${String(valeur).padStart(5, '0')}`;
+}
+
 export const ROLES = ['admin', 'saisie'];
 
 export function roleLabel(role) {
@@ -22,6 +27,16 @@ export const CONTACTS = {
   telephones: ['+243814479335', '+243818270427'],
   email: 'info@univ-kindu.ac.cd',
 };
+
+export function lienWhatsApp(message = '') {
+  const numero = CONTACTS.whatsapp.replace(/[^0-9]/g, '');
+  const texte = message ? `?text=${encodeURIComponent(message)}` : '';
+  return `https://wa.me/${numero}${texte}`;
+}
+
+export function lienAppel(numero) {
+  return `tel:${String(numero).replace(/[^0-9+]/g, '')}`;
+}
 
 /* ------------------------------------------------------------------ */
 /* Statuts et catégories                                               */
@@ -87,6 +102,49 @@ export function cardState({ statut, dateExpiration }, now = new Date()) {
 // Une carte n'est imprimable que si elle est validée ou imprimée et non expirée.
 export function carteImprimable(fiche, now = new Date()) {
   return cardState(fiche, now) === 'valide';
+}
+
+const ETATS_PUBLICS = {
+  valide: 'Valide',
+  expiree: 'Expirée',
+  brouillon: 'Non validée',
+  suspendue: 'Suspendue',
+  perdue: 'Perdue',
+  annulee: 'Annulée',
+  inconnue: 'Inconnue',
+};
+
+// Verdict affiché sur la page publique de vérification.
+export function etatPublic(fiche, now = new Date()) {
+  const etat = cardState(fiche, now);
+  if (etat === 'valide') {
+    return {
+      etat,
+      valide: true,
+      titre: 'Carte authentique et valide',
+      detail: 'Cette carte de service est reconnue par l’Université de Kindu.',
+      libelleEtat: ETATS_PUBLICS.valide,
+    };
+  }
+  let detail = 'Cette carte de service n’est pas valide.';
+  if (etat === 'expiree') {
+    detail = `Cette carte a expiré le ${formatDateCourte(fiche.dateExpiration)}.`;
+  } else if (etat === 'brouillon') {
+    detail = 'Cette carte n’a pas encore été validée par l’Université de Kindu.';
+  } else if (etat === 'suspendue') {
+    detail = 'Cette carte est suspendue : elle ne peut pas être utilisée.';
+  } else if (etat === 'perdue') {
+    detail = 'Cette carte a été déclarée perdue.';
+  } else if (etat === 'annulee') {
+    detail = 'Cette carte a été annulée.';
+  }
+  return {
+    etat,
+    valide: false,
+    titre: 'Non valide',
+    detail,
+    libelleEtat: ETATS_PUBLICS[etat] || ETATS_PUBLICS.inconnue,
+  };
 }
 
 // Action inscrite au journal lors d'un changement de statut par l'administrateur.

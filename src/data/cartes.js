@@ -10,10 +10,17 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import {
+  REGLAGES_DEFAUT,
   STATUTS,
   STATUTS_IMPRIMABLES,
   actionStatutAdmin,
+  ajouterMois,
+  anneeAcademique,
   cardState,
+  dateIsoAujourdHui,
+  fichePublique,
+  formaterNumeroCarte,
+  newVerificationId,
   statutLabel,
   transitionAdminAutorisee,
 } from '../model.js';
@@ -21,7 +28,7 @@ import {
 function traduireErreur(erreur) {
   if (erreur?.code === 'permission-denied') {
     return new Error(
-      'Action refusée par le serveur. Vérifiez vos droits (seul l’administrateur gère les statuts) puis réessayez.'
+      'Action refusée par le serveur. Vérifiez vos droits (administrateur requis) puis réessayez.'
     );
   }
   if (erreur?.code === 'unavailable' || erreur?.code === 'deadline-exceeded') {
@@ -167,6 +174,91 @@ export async function changerStatutCarte({ agentId, nouveauStatut, utilisateur }
       });
 
       return { statut: nouveauStatut };
+    });
+  } catch (erreur) {
+    throw traduireErreur(erreur);
+  }
+}
+
+/**
+ * Remplace la carte d'un agent déclaré perdu : l'ancien code QR est désactivé,
+ * un nouveau numéro de carte et un nouvel identifiant de vérification sont
+ * attribués, les dates repartent du jour et la nouvelle carte est prête à
+ * imprimer (statut « validée »). Réservé à l'administrateur par les règles.
+ */
+export async function remplacerCarte({ agentId, utilisateur }) {
+  if (!utilisateur?.uid) {
+    throw new Error('Votre session a expiré. Reconnectez-vous puis réessayez.');
+  }
+
+  const agentRef = doc(db, 'agents', agentId);
+  const reglagesRef = doc(db, 'reglages', 'general');
+  const compteurRef = doc(db, 'compteurs', 'cartes');
+  const journalRef = doc(collection(db, 'journal'));
+
+  try {
+    return await runTransaction(db, async (transaction) => {
+      // Toutes les lectures avant toute écriture.
+      const snap = await transaction.get(agentRef);
+      if (!snap.exists()) throw new Error('Fiche introuvable.');
+      const agent = snap.data();
+      if (agent.statut !== 'perdue') {
+        throw new Error('Seule une carte déclarée perdue peut être remplacée.');
+      }
+
+      const reglagesSnap = await transaction.get(reglagesRef);
+      const reglages = reglagesSnap.exists() ? reglagesSnap.data() : null;
+      const duree = Number.isInteger(reglages?.dureeValidite)
+        ? reglages.dureeValidite
+        : REGLAGES_DEFAUT.dureeValidite;
+      const nomRecteur = reglages?.nomRecteur || '';
+
+      const compteurSnap = await transaction.get(compteurRef);
+      const compteur = compteurSnap.exists() ? compteurSnap.data() : null;
+      const valeurSuivante =
+        compteur && Number.isInteger(compteur.valeur) ? compteur.valeur + 1 : 1;
+
+      const aujourdHui = dateIsoAujourdHui();
+      const nouveauVerificationId = newVerificationId();
+      const nouveauNumeroCarte = formaterNumeroCarte(valeurSuivante, aujourdHui.slice(0, 4));
+      const dateExpiration = ajouterMois(aujourdHui, duree);
+      const anneeScolaire = anneeAcademique(aujourdHui);
+
+      const nouvelleCarte = {
+        ...agent,
+        verificationId: nouveauVerificationId,
+        numeroCarte: nouveauNumeroCarte,
+        statut: 'validee',
+        dateDelivrance: aujourdHui,
+        dateExpiration,
+        anneeAcademique: anneeScolaire,
+        modifiePar: utilisateur.uid,
+        modifieLe: serverTimestamp(),
+      };
+
+      transaction.set(compteurRef, { valeur: valeurSuivante });
+      transaction.update(agentRef, nouvelleCarte);
+      transaction.update(doc(db, 'verifications', agent.verificationId), {
+        statut: 'annulee',
+      });
+      transaction.set(
+        doc(db, 'verifications', nouveauVerificationId),
+        fichePublique(nouvelleCarte, nomRecteur)
+      );
+      transaction.set(journalRef, {
+        acteur: utilisateur.uid,
+        action: 'remplacement_carte',
+        agentId,
+        date: serverTimestamp(),
+      });
+
+      return {
+        verificationId: nouveauVerificationId,
+        numeroCarte: nouveauNumeroCarte,
+        statut: 'validee',
+        dateDelivrance: aujourdHui,
+        dateExpiration,
+      };
     });
   } catch (erreur) {
     throw traduireErreur(erreur);

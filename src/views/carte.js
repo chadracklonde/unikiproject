@@ -6,6 +6,7 @@ import {
   changerStatutCarte,
   enregistrerImpression,
   listerImpressions,
+  remplacerCarte,
 } from '../data/cartes.js';
 import {
   ajusterApercus,
@@ -156,7 +157,9 @@ async function monterCarte({ id, annonce = null }) {
       return;
     }
     actionStatutEnCours = true;
-    for (const bouton of racine.querySelectorAll('[data-statut]')) bouton.disabled = true;
+    for (const bouton of racine.querySelectorAll('[data-statut], [data-remplacer]')) {
+      bouton.disabled = true;
+    }
     if (zoneErreurStatut) {
       zoneErreurStatut.hidden = true;
       zoneErreurStatut.textContent = '';
@@ -173,7 +176,9 @@ async function monterCarte({ id, annonce = null }) {
     } catch (erreur) {
       if (!document.body.contains(racine)) return;
       actionStatutEnCours = false;
-      for (const bouton of racine.querySelectorAll('[data-statut]')) bouton.disabled = false;
+      for (const bouton of racine.querySelectorAll('[data-statut], [data-remplacer]')) {
+        bouton.disabled = false;
+      }
       afficherErreur(
         zoneErreurStatut,
         erreur?.message || 'Le changement de statut a échoué. Réessayez dans un instant.'
@@ -183,6 +188,60 @@ async function monterCarte({ id, annonce = null }) {
 
   for (const bouton of racine.querySelectorAll('[data-statut]')) {
     bouton.addEventListener('click', () => changerStatut(bouton.dataset.statut));
+  }
+
+  const lancerRemplacement = async () => {
+    if (actionStatutEnCours) return;
+    const confirme = await demanderConfirmation({
+      titre: 'Remplacer la carte ?',
+      texte:
+        'Une nouvelle carte sera créée avec un nouveau numéro et un nouveau code QR. L’ancien code QR sera définitivement désactivé. La nouvelle carte sera datée d’aujourd’hui et prête à imprimer.',
+      bouton: 'Remplacer la carte',
+      danger: true,
+    });
+    if (!confirme || !document.body.contains(racine)) return;
+
+    const utilisateur = getAuthState().user;
+    if (!utilisateur) {
+      afficherErreur(
+        zoneErreurStatut,
+        'Votre session a expiré. Reconnectez-vous puis réessayez.'
+      );
+      return;
+    }
+    actionStatutEnCours = true;
+    for (const bouton of racine.querySelectorAll('[data-statut], [data-remplacer]')) {
+      bouton.disabled = true;
+    }
+    if (zoneErreurStatut) {
+      zoneErreurStatut.hidden = true;
+      zoneErreurStatut.textContent = '';
+    }
+
+    try {
+      await remplacerCarte({ agentId: agent.id, utilisateur });
+      if (!document.body.contains(racine)) return;
+      await monterCarte({
+        id: agent.id,
+        annonce:
+          'Nouvelle carte créée : l’ancien code QR est désactivé et la nouvelle carte est prête à imprimer.',
+      });
+    } catch (erreur) {
+      if (!document.body.contains(racine)) return;
+      actionStatutEnCours = false;
+      for (const bouton of racine.querySelectorAll('[data-statut], [data-remplacer]')) {
+        bouton.disabled = false;
+      }
+      afficherErreur(
+        zoneErreurStatut,
+        erreur?.message || 'Le remplacement de la carte a échoué. Réessayez dans un instant.'
+      );
+    }
+  };
+
+  const boutonRemplacement = racine.querySelector('[data-remplacer]');
+  if (boutonRemplacement) {
+    boutonRemplacement.addEventListener('click', lancerRemplacement);
   }
 }
 
@@ -205,8 +264,13 @@ function gabaritCarte({
   const libelle = etat === 'expiree' ? 'Expirée' : statutLabel(agent.statut);
   const classeBadge = etat === 'valide' || etat === 'inconnue' ? 'valide' : etat;
   const actions = estAdmin ? actionsAdmin(agent) : [];
+  const peutRemplacer = estAdmin && agent.statut === 'perdue';
   const anneeAffichee = reglages.afficherAnnee !== false;
   const urlAgent = `/agents/${encodeURIComponent(agent.id)}`;
+  // En mode émulateur, l’aperçu de la page publique pointe vers l’application locale.
+  const urlApercu = emulatorMode
+    ? `/v/${encodeURIComponent(agent.verificationId)}`
+    : carte.url;
 
   const alerteAnnonce = annonce
     ? `<div class="alerte alerte-succes" role="status">${icon('check')}<p>${escapeHtml(annonce)}</p></div>`
@@ -218,8 +282,13 @@ function gabaritCarte({
         <p class="aide">Réservé à l’administrateur. Le nouveau statut s’applique immédiatement au code QR.</p>
         <div id="erreur-statut" class="alerte alerte-erreur" role="alert" tabindex="-1" hidden></div>
         ${
-          actions.length
+          actions.length || peutRemplacer
             ? `<div class="actions-carte" id="actions-statut">
+                ${
+                  peutRemplacer
+                    ? `<button type="button" class="bouton bouton-principal" data-remplacer>${icon('refresh')} Remplacer la carte</button>`
+                    : ''
+                }
                 ${actions
                   .map(
                     (action) =>
@@ -305,7 +374,12 @@ function gabaritCarte({
             </div>
             <div class="info-carte-large">
               <dt>Adresse du code QR</dt>
-              <dd><code class="url-verification">${escapeHtml(carte.url)}</code></dd>
+              <dd>
+                <code class="url-verification">${escapeHtml(carte.url)}</code>
+                <a class="lien-page-publique" href="${escapeHtml(urlApercu)}" target="_blank" rel="noopener">
+                  ${icon('external')} Ouvrir la page publique
+                </a>
+              </dd>
             </div>
           </dl>
           ${gestionAdmin}
@@ -389,7 +463,9 @@ function alerteStatut({ agent, etat, estAdmin }) {
     return {
       type: 'erreur',
       icone: 'alert',
-      texte: 'Carte déclarée perdue : le code QR est désactivé.',
+      texte: estAdmin
+        ? 'Carte déclarée perdue : le code QR est désactivé. Vous pouvez la remplacer par une nouvelle carte ou l’annuler.'
+        : 'Carte déclarée perdue : le code QR est désactivé.',
     };
   }
   if (etat === 'annulee') {
@@ -502,7 +578,7 @@ function confirmationPour(actuel, nouveau) {
     return {
       titre: 'Déclarer la carte perdue ?',
       texte:
-        'La carte sera signalée comme perdue et son code QR ne sera plus valide. La carte pourra ensuite seulement être annulée.',
+        'La carte sera signalée comme perdue et son code QR ne sera plus valide. La carte pourra ensuite être remplacée par une nouvelle carte ou annulée.',
       bouton: 'Déclarer perdue',
       danger: true,
     };

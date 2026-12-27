@@ -3,6 +3,29 @@ import { db } from '../firebase.js';
 import { REGLAGES_DEFAUT } from '../model.js';
 
 const refReglages = () => doc(db, 'reglages', 'general');
+const refInfosPubliques = () => doc(db, 'infosPubliques', 'general');
+
+// Informations générales affichées sur la page publique de vérification
+// (adresses et site web de l’Université), lisibles sans compte.
+export async function chargerInfosPubliques() {
+  try {
+    const snap = await getDoc(refInfosPubliques());
+    const data = snap.exists() ? snap.data() : null;
+    return {
+      adresses:
+        data && typeof data.adresses === 'string' && data.adresses.trim()
+          ? data.adresses
+          : REGLAGES_DEFAUT.adresses,
+      siteWeb:
+        data && typeof data.siteWeb === 'string' && data.siteWeb.trim()
+          ? data.siteWeb
+          : REGLAGES_DEFAUT.siteWeb,
+    };
+  } catch (erreur) {
+    if (erreur?.code === 'unavailable' || erreur?.code === 'deadline-exceeded') throw erreur;
+    return { adresses: REGLAGES_DEFAUT.adresses, siteWeb: REGLAGES_DEFAUT.siteWeb };
+  }
+}
 
 export async function chargerReglages() {
   const snap = await getDoc(refReglages());
@@ -28,6 +51,12 @@ export async function enregistrerReglages(valeurs, uid) {
   const lot = writeBatch(db);
   lot.set(refReglages(), {
     ...valeurs,
+    modifiePar: uid,
+    modifieLe: serverTimestamp(),
+  });
+  lot.set(refInfosPubliques(), {
+    adresses: valeurs.adresses,
+    siteWeb: valeurs.siteWeb,
     modifiePar: uid,
     modifieLe: serverTimestamp(),
   });

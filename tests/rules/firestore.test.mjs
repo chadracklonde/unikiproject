@@ -46,6 +46,7 @@ const admin = () => testEnv.authenticatedContext('admin1', { role: 'admin' }).fi
 const anonyme = () => testEnv.unauthenticatedContext().firestore();
 
 const VERIF_ID = 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6';
+const NOUVEAU_VERIF_ID = 'b1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6';
 
 function fiche(extra = {}) {
   return {
@@ -140,6 +141,30 @@ function reglagesValides(extra = {}) {
     adresses: 'Lwama 1 ; avenue Inga, Kasuku',
     siteWeb: 'https://univ-kindu.ac.cd',
     adresseVerification: 'https://unikicartes.web.app',
+    modifiePar: 'admin1',
+    modifieLe: serverTimestamp(),
+    ...extra
+  };
+}
+
+function infosPubliquesValides(extra = {}) {
+  return {
+    adresses: 'Lwama 1 ; avenue Inga, Kasuku',
+    siteWeb: 'https://univ-kindu.ac.cd',
+    modifiePar: 'admin1',
+    modifieLe: serverTimestamp(),
+    ...extra
+  };
+}
+
+function remplacementValide(extra = {}) {
+  return {
+    verificationId: NOUVEAU_VERIF_ID,
+    numeroCarte: 'UNIKI-2026-00002',
+    statut: 'validee',
+    dateDelivrance: '2027-01-05',
+    dateExpiration: '2028-01-05',
+    anneeAcademique: '2026-2027',
     modifiePar: 'admin1',
     modifieLe: serverTimestamp(),
     ...extra
@@ -458,6 +483,75 @@ test('vérification : statut modifié seulement selon les rôles et sans fuite d
   await assertFails(deleteDoc(refAdmin));
 });
 
+test('remplacement : une carte perdue peut être remplacée par l’administrateur seulement', async () => {
+  await semer(
+    'agents/agent-1',
+    fiche({ statut: 'perdue', creeLe: new Date(), modifieLe: new Date() })
+  );
+  await semer('verifications/' + VERIF_ID, verification({ statut: 'perdue' }));
+  await semer(
+    'agents/agent-2',
+    fiche({ statut: 'validee', creeLe: new Date(), modifieLe: new Date() })
+  );
+
+  // La saisie ne peut pas remplacer une carte.
+  await assertFails(
+    updateDoc(doc(saisie(), 'agents/agent-1'), remplacementValide({ modifiePar: 'saisie1' }))
+  );
+  // Une carte qui n'est pas perdue ne peut pas être remplacée.
+  await assertFails(updateDoc(doc(admin(), 'agents/agent-2'), remplacementValide()));
+  // Le remplacement ne peut modifier que les champs prévus.
+  await assertFails(updateDoc(doc(admin(), 'agents/agent-1'), remplacementValide({ nom: 'AUTRE' })));
+  // Un nouveau numéro et un nouvel identifiant de vérification sont obligatoires.
+  await assertFails(
+    updateDoc(doc(admin(), 'agents/agent-1'), remplacementValide({ verificationId: VERIF_ID }))
+  );
+  await assertFails(
+    updateDoc(
+      doc(admin(), 'agents/agent-1'),
+      remplacementValide({ numeroCarte: 'UNIKI-2026-00001' })
+    )
+  );
+
+  // L’administrateur remplace la carte.
+  await assertSucceeds(updateDoc(doc(admin(), 'agents/agent-1'), remplacementValide()));
+  const apres = await getDoc(doc(admin(), 'agents/agent-1'));
+  assert.equal(apres.data().statut, 'validee');
+  assert.equal(apres.data().verificationId, NOUVEAU_VERIF_ID);
+  assert.equal(apres.data().numeroCarte, 'UNIKI-2026-00002');
+  assert.equal(apres.data().creePar, 'saisie1');
+
+  // L’ancien QR est désactivé, le nouveau est créé en « validée » par l’admin.
+  await assertSucceeds(
+    updateDoc(doc(admin(), 'verifications/' + VERIF_ID), { statut: 'annulee' })
+  );
+  await assertSucceeds(
+    setDoc(
+      doc(admin(), 'verifications/' + NOUVEAU_VERIF_ID),
+      verification({
+        verificationId: NOUVEAU_VERIF_ID,
+        statut: 'validee',
+        numeroCarte: 'UNIKI-2026-00002'
+      })
+    )
+  );
+  // La saisie ne peut pas créer directement une fiche publique validée.
+  const AUTRE_VERIF_ID = 'c1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6';
+  await assertFails(
+    setDoc(
+      doc(saisie(), 'verifications/' + AUTRE_VERIF_ID),
+      verification({ verificationId: AUTRE_VERIF_ID, statut: 'validee' })
+    )
+  );
+  await assertSucceeds(
+    setDoc(
+      doc(saisie(), 'verifications/' + AUTRE_VERIF_ID),
+      verification({ verificationId: AUTRE_VERIF_ID, statut: 'brouillon' })
+    )
+  );
+  await assertFails(deleteDoc(doc(admin(), 'verifications/' + VERIF_ID)));
+});
+
 /* ------------------------------------------------------------------ */
 /* Journal                                                             */
 /* ------------------------------------------------------------------ */
@@ -500,6 +594,39 @@ test('réglages : lecture par le personnel, écriture par l’administrateur seu
   );
   await assertFails(setDoc(doc(admin(), 'reglages/autre'), reglagesValides()));
   await assertFails(deleteDoc(doc(admin(), 'reglages/general')));
+});
+
+test('infos publiques : lecture anonyme d’un seul document, écriture par l’administrateur', async () => {
+  await semer('infosPubliques/general', {
+    ...infosPubliquesValides({ modifieLe: new Date() })
+  });
+
+  const dbAnonyme = anonyme();
+  await assertSucceeds(getDoc(doc(dbAnonyme, 'infosPubliques/general')));
+  await assertFails(getDocs(collection(dbAnonyme, 'infosPubliques')));
+  await assertFails(
+    setDoc(
+      doc(dbAnonyme, 'infosPubliques/general'),
+      infosPubliquesValides({ modifiePar: 'anonyme' })
+    )
+  );
+
+  await assertFails(
+    setDoc(doc(saisie(), 'infosPubliques/general'), infosPubliquesValides({ modifiePar: 'saisie1' }))
+  );
+  await assertSucceeds(setDoc(doc(admin(), 'infosPubliques/general'), infosPubliquesValides()));
+  await assertFails(
+    setDoc(
+      doc(admin(), 'infosPubliques/general'),
+      infosPubliquesValides({ siteWeb: 'javascript:alert(1)' })
+    )
+  );
+  await assertFails(
+    setDoc(doc(admin(), 'infosPubliques/general'), infosPubliquesValides({ enTrop: 'x' }))
+  );
+  await assertFails(setDoc(doc(admin(), 'infosPubliques/autre'), infosPubliquesValides()));
+  await assertFails(deleteDoc(doc(admin(), 'infosPubliques/general')));
+  await assertSucceeds(getDoc(doc(dbAnonyme, 'infosPubliques/general')));
 });
 
 /* ------------------------------------------------------------------ */

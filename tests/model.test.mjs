@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CONTACTS,
   ROLES,
   STATUTS_IMPRIMABLES,
   TRANSITIONS_ADMIN,
@@ -11,8 +12,12 @@ import {
   carteImprimable,
   dateIsoAujourdHui,
   dateIsoValide,
+  etatPublic,
   fichePublique,
   formatDateCourte,
+  formaterNumeroCarte,
+  lienAppel,
+  lienWhatsApp,
   loginEmail,
   matriculeKey,
   nomComplet,
@@ -61,6 +66,56 @@ test('libellés et rôles', () => {
 test('adresse du QR', () => {
   assert.equal(verificationUrl('https://x.cd/', 'ab'), 'https://x.cd/v/ab');
   assert.equal(verificationUrl('https://x.cd', 'ab'), 'https://x.cd/v/ab');
+});
+
+test('numéro de carte séquentiel', () => {
+  assert.equal(formaterNumeroCarte(1, '2026'), 'UNIKI-2026-00001');
+  assert.equal(formaterNumeroCarte(42, '2027'), 'UNIKI-2027-00042');
+  assert.equal(formaterNumeroCarte(123456, '2028'), 'UNIKI-2028-123456');
+});
+
+test('verdict public de la carte', () => {
+  const now = new Date('2027-01-10T12:00:00Z');
+  const fiche = (extra = {}) => ({ statut: 'imprimee', dateExpiration: '2027-09-30', ...extra });
+
+  const valide = etatPublic(fiche(), now);
+  assert.equal(valide.valide, true);
+  assert.equal(valide.etat, 'valide');
+  assert.equal(valide.titre, 'Carte authentique et valide');
+  assert.equal(valide.libelleEtat, 'Valide');
+
+  const expiree = etatPublic(fiche({ dateExpiration: '2026-12-31' }), now);
+  assert.equal(expiree.valide, false);
+  assert.equal(expiree.titre, 'Non valide');
+  assert.equal(expiree.libelleEtat, 'Expirée');
+  assert.match(expiree.detail, /31\/12\/2026/);
+
+  for (const [statut, libelle] of [
+    ['brouillon', 'Non validée'],
+    ['suspendue', 'Suspendue'],
+    ['perdue', 'Perdue'],
+    ['annulee', 'Annulée']
+  ]) {
+    const resultat = etatPublic(fiche({ statut }), now);
+    assert.equal(resultat.valide, false, statut);
+    assert.equal(resultat.titre, 'Non valide', statut);
+    assert.equal(resultat.libelleEtat, libelle, statut);
+  }
+});
+
+test('contacts et liens de la page publique', () => {
+  assert.deepEqual(CONTACTS, {
+    whatsapp: '+243814479335',
+    telephones: ['+243814479335', '+243818270427'],
+    email: 'info@univ-kindu.ac.cd'
+  });
+  assert.equal(lienWhatsApp(), 'https://wa.me/243814479335');
+  assert.equal(
+    lienWhatsApp('Carte n° UNIKI-2026-00001 perdue'),
+    'https://wa.me/243814479335?text=Carte%20n%C2%B0%20UNIKI-2026-00001%20perdue'
+  );
+  assert.equal(lienAppel('+243814479335'), 'tel:+243814479335');
+  assert.equal(lienAppel('+243818270427'), 'tel:+243818270427');
 });
 
 test('carte imprimable et transitions d’administration', () => {

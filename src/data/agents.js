@@ -14,6 +14,7 @@ import {
   ajouterMois,
   anneeAcademique,
   fichePublique,
+  formaterNumeroCarte,
   matriculeKey,
   newVerificationId,
   statutLabel,
@@ -59,10 +60,6 @@ function supprimerSansErreur(chemins) {
     if (!chemin) continue;
     deleteObject(ref(storage, chemin)).catch(() => {});
   }
-}
-
-function numeroSuivant(numero, annee) {
-  return `UNIKI-${annee}-${String(numero).padStart(5, '0')}`;
 }
 
 /**
@@ -196,7 +193,7 @@ export async function enregistrerFiche({
         const valeurSuivante =
           compteur && Number.isInteger(compteur.valeur) ? compteur.valeur + 1 : 1;
         transaction.set(compteurRef, { valeur: valeurSuivante });
-        numeroCarte = numeroSuivant(valeurSuivante, valeurs.dateDelivrance.slice(0, 4));
+        numeroCarte = formaterNumeroCarte(valeurSuivante, valeurs.dateDelivrance.slice(0, 4));
       } else {
         numeroCarte = actuel.numeroCarte;
       }

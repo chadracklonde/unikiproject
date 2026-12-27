@@ -4,7 +4,7 @@ Application des cartes de service de l’**Université de Kindu** : fiches des a
 
 ## État actuel
 
-Le socle, le module **fiches des agents** et le module **carte, code QR et impression** sont en place :
+Le socle, le module **fiches des agents**, le module **carte, code QR et impression** et le module **vérification publique et remplacement** sont en place :
 
 - application web installable (PWA) avec Vite ;
 - connexion par nom d’utilisateur et mot de passe Firebase (`<nom>@uniki.local`) ;
@@ -19,9 +19,8 @@ Le socle, le module **fiches des agents** et le module **carte, code QR et impre
 - **réglages** (administrateur) : durée de validité, affichage de l’année, nom du Recteur, adresses, site web et adresse de base du code QR ;
 - **journal** (administrateur) : consultation des 100 dernières actions, en ajout seul ;
 - **carte de service et code QR** : aperçu recto/verso au modèle « Officiel » (85,6 × 54 mm), code QR généré vers l’adresse publique de la carte, impression recto puis verso agent par agent, réimpression, page de test et historique des impressions ;
-- **gestion des statuts** : validation, impression, suspension, déclaration de perte, annulation et réactivation.
-
-Le module **vérification publique** (`/v/<identifiant>`) reste à construire ; l’adresse `/v/…` affiche encore une page provisoire. Le remplacement d’une carte perdue ou d’un agent parti (nouvelle carte, ancien code QR désactivé) sera traité avec ce module.
+- **gestion des statuts** : validation, impression, suspension, déclaration de perte, annulation, réactivation et **remplacement** d’une carte perdue ;
+- **vérification publique** (`/v/<identifiant>`) : page accessible sans compte, verdict vert ou rouge, informations publiques, contact en cas de perte et informations de l’Université.
 
 ### Statuts d’une carte
 
@@ -39,10 +38,19 @@ La durée de validité réglée par l’administrateur s’applique aux nouvelle
 
 Pour imprimer : ouvrez la fiche d’un agent validé, cliquez sur **Carte et impression**, puis **Imprimer le recto**. Retirez la carte, retournez-la, replacez-la dans le bac, puis cliquez sur **Imprimer le verso**. En cas de doute sur le format, commencez par la page **Test d’impression**.
 
+### Vérification publique et remplacement
+
+- **Page publique** (`/v/<identifiant>`) : lisible sans compte et sans être connecté, elle ne lit que la fiche publique correspondant à l’identifiant aléatoire du code QR (jamais l’adresse personnelle ni la date de naissance) et n’est pas indexée par les moteurs de recherche.
+- **Verdict** : mention verte « Carte authentique et valide » uniquement si la carte est validée ou imprimée et non expirée ; sinon mention rouge « Non valide » avec le motif (expirée, suspendue, perdue, annulée, non validée ou inconnue). Le message demandant aux autorités civiles, militaires et policières d’assister le porteur n’apparaît que si la carte est valide.
+- **Informations affichées** : photo, nom complet, matricule, fonction, grade, service, catégorie, numéro de carte, année académique, année d’engagement, dates de délivrance et d’expiration, état, e-mail professionnel (seulement avec l’accord de l’agent), nom du Recteur, date et heure de la vérification, adresses et site web de l’Université.
+- **Contact perte** : bouton WhatsApp (+243814479335), deux boutons Appeler (+243814479335 et +243818270427) et l’e-mail info@univ-kindu.ac.cd.
+- **Informations de l’Université** : les adresses et le site web sont recopiés dans le document public `infosPubliques/general` à chaque enregistrement des réglages ; en l’absence de ce document, les valeurs par défaut sont utilisées. Ce document est lisible par son chemin seulement, sans liste, et modifiable uniquement par l’administrateur.
+- **Remplacement d’une carte perdue** : sur la page carte, l’administrateur peut remplacer une carte déclarée perdue. Une nouvelle carte est créée avec un nouveau numéro séquentiel, un nouvel identifiant de vérification, un nouveau code QR et des dates repartant du jour ; elle est prête à imprimer (statut « validée »). L’ancien code QR répond désormais « Non valide » (ancienne fiche publique passée en « annulée », conservée pour l’historique). L’ancien code QR n’est jamais réactivé.
+
 ## Prérequis
 
 - Node.js LTS avec npm (installé avec le paquet officiel nodejs.org) ;
-- Java pour les émulateurs Firebase ;
+- Java 25 ou plus pour les émulateurs Firebase ;
 - aucun compte Firebase n’est nécessaire pour développer avec les émulateurs.
 
 La CLI Firebase est installée **localement dans le projet** (`firebase-tools` dans les dépendances de développement). Il n’est pas nécessaire de faire `npm install -g firebase-tools`, qui demande les droits administrateur.
@@ -130,7 +138,7 @@ npm run preview     # sert le dossier dist compilé
 npm run test:rules  # tests des règles Firestore et Storage sur les émulateurs
 ```
 
-`npm run test:rules` démarre seul les émulateurs Auth, Firestore et Storage, exécute les tests puis les arrête. Il vérifie notamment : accès anonyme refusé, lecture d’une seule fiche publique, création et modification des fiches, champs immuables, transitions de statut selon le rôle, absence de fuite de l’adresse et de la date de naissance, journal en ajout seul, historique des impressions en ajout seul par le personnel, réglages réservés à l’administrateur, compteur de numéros et verrous de matricule, contrôle des images dans Storage.
+`npm run test:rules` démarre seul les émulateurs Auth, Firestore et Storage, exécute les tests puis les arrête. Il vérifie notamment : accès anonyme refusé, lecture d’une seule fiche publique, création et modification des fiches, champs immuables, transitions de statut selon le rôle, absence de fuite de l’adresse et de la date de naissance, remplacement réservé à l’administrateur sur une carte perdue, journal en ajout seul, historique des impressions en ajout seul par le personnel, réglages réservés à l’administrateur, document public `infosPubliques/general` en lecture seule anonyme, compteur de numéros et verrous de matricule, contrôle des images dans Storage.
 
 `npm test` vérifie aussi le rendu du modèle « Officiel » (recto avec les champs de l’agent, verso identique pour tous, mention SPÉCIMEN, absence de l’année si l’option est désactivée) et le code QR généré.
 

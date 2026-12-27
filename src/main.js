@@ -16,6 +16,7 @@ import { vueCarte } from './views/carte.js';
 import { vueTestImpression } from './views/test-impression.js';
 import { vueReglages } from './views/reglages.js';
 import { vueJournal } from './views/journal.js';
+import { afficherVerificationPublique } from './views/verification.js';
 import { viderFeuilleImpression } from './card.js';
 
 const root = document.querySelector('#app');
@@ -35,6 +36,10 @@ let connexionEnCours = false;
 function normaliserChemin(pathname) {
   if (!pathname || pathname === '/') return '/';
   return pathname.replace(/\/+$/, '');
+}
+
+function estRoutePublique(chemin) {
+  return chemin === '/v' || chemin.startsWith('/v/');
 }
 
 function naviguer(chemin, { remplacer = false } = {}) {
@@ -109,7 +114,7 @@ subscribeAuth((nouvelEtat) => {
       currentPath = '/';
       window.history.replaceState({}, '', '/');
     }
-  } else if (authState.ready && !currentPath.startsWith('/v/') && currentPath !== '/connexion') {
+  } else if (authState.ready && !estRoutePublique(currentPath) && currentPath !== '/connexion') {
     // Ne rediriger qu'une fois l'état d'authentification connu, pour préserver
     // un lien direct (par exemple /agents/… ou /reglages) après rechargement.
     currentPath = '/connexion';
@@ -121,12 +126,36 @@ subscribeAuth((nouvelEtat) => {
 
 startAuth();
 
+function definirIndexationPublique(active) {
+  let meta = document.querySelector('meta#robots-verification');
+  if (active) {
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.id = 'robots-verification';
+      meta.name = 'robots';
+      meta.content = 'noindex, nofollow';
+      document.head.appendChild(meta);
+    }
+  } else if (meta) {
+    meta.remove();
+  }
+}
+
 function rendre() {
   viderFeuilleImpression();
-  if (currentPath.startsWith('/v/')) {
-    afficherVerificationPublique();
+  if (estRoutePublique(currentPath)) {
+    definirIndexationPublique(true);
+    const segments = currentPath.slice('/v'.length).replace(/^\/+/, '').split('/');
+    let id = '';
+    try {
+      id = segments.length === 1 ? decodeURIComponent(segments[0] || '') : '';
+    } catch {
+      id = '';
+    }
+    afficherVerificationPublique(root, id);
     return;
   }
+  definirIndexationPublique(false);
 
   if (!firebaseConfigured) {
     afficherConfigurationManquante();
@@ -178,30 +207,6 @@ function afficherConfigurationManquante() {
         déjà les émulateurs Firebase avec des données fictives.</p>
       </div>
     </main>`;
-}
-
-function afficherVerificationPublique() {
-  document.title = 'Vérification d’une carte — UNIKI';
-  root.innerHTML = `
-    <div class="page-publique">
-      <header class="entete-publique">
-        <img src="/logo-uniki.png" alt="" width="44" height="52" />
-        <div>
-          <p class="surtitre">Université de Kindu</p>
-          <p class="titre-public">Vérification d’une carte de service</p>
-        </div>
-      </header>
-      <main id="contenu" class="contenu-public">
-        <section class="panneau panneau-message">
-          <span class="pastille-icone">${icon('shield')}</span>
-          <h1 id="titre-page" tabindex="-1">Page de vérification en préparation</h1>
-          <p>La vérification publique des cartes sera activée à l’étape suivante du projet.</p>
-        </section>
-      </main>
-      <footer class="pied pied-public">
-        <p>Université de Kindu · Service numérique</p>
-      </footer>
-    </div>`;
 }
 
 /* ------------------------------------------------------------------ */

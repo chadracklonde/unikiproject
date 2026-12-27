@@ -63,6 +63,22 @@ service cloud.firestore {
         || (staff() && transitionSaisie(ancien, nouveau));
     }
 
+    // Remplacement d'une carte perdue : l'administrateur crée une nouvelle
+    // carte (nouveau numéro, nouvel identifiant de vérification, dates du jour)
+    // et l'ancien code QR est désactivé. Seuls ces champs peuvent changer.
+    function remplacementCarte(ancien, nouveau) {
+      return admin()
+        && ancien.statut == 'perdue'
+        && nouveau.statut == 'validee'
+        && nouveau.verificationId != ancien.verificationId
+        && nouveau.numeroCarte != ancien.numeroCarte
+        && nouveau.diff(ancien).affectedKeys().hasOnly([
+          'verificationId', 'numeroCarte', 'statut',
+          'dateDelivrance', 'dateExpiration', 'anneeAcademique',
+          'modifiePar', 'modifieLe'
+        ]);
+    }
+
     /* ------------------------------------------------------------------ */
     /* Fiches des agents (privé)                                           */
     /* ------------------------------------------------------------------ */
@@ -127,14 +143,19 @@ service cloud.firestore {
         && request.resource.data.modifieLe == request.time;
       allow update: if staff()
         && ficheValide(request.resource.data)
-        && request.resource.data.verificationId == resource.data.verificationId
-        && request.resource.data.numeroCarte == resource.data.numeroCarte
         && request.resource.data.creePar == resource.data.creePar
         && request.resource.data.creeLe == resource.data.creeLe
         && request.resource.data.modifiePar == request.auth.uid
         && request.resource.data.modifieLe == request.time
-        && (resource.data.statut in ['brouillon', 'validee', 'imprimee'] || admin())
-        && transitionAutorisee(resource.data.statut, request.resource.data.statut);
+        && (
+          (
+            request.resource.data.verificationId == resource.data.verificationId
+            && request.resource.data.numeroCarte == resource.data.numeroCarte
+            && (resource.data.statut in ['brouillon', 'validee', 'imprimee'] || admin())
+            && transitionAutorisee(resource.data.statut, request.resource.data.statut)
+          )
+          || remplacementCarte(resource.data, request.resource.data)
+        );
       allow delete: if false;
     }
 
@@ -200,7 +221,8 @@ service cloud.firestore {
       allow create: if staff()
         && verificationValide(request.resource.data)
         && request.resource.data.verificationId == id
-        && request.resource.data.statut == 'brouillon';
+        && (request.resource.data.statut == 'brouillon'
+          || (admin() && request.resource.data.statut == 'validee'));
       allow update: if staff()
         && verificationValide(request.resource.data)
         && request.resource.data.verificationId == id
@@ -236,6 +258,28 @@ service cloud.firestore {
     match /reglages/general {
       allow read: if staff();
       allow create, update: if admin() && reglagesValides(request.resource.data);
+      allow delete: if false;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Informations publiques (adresses et site web de l’Université)        */
+    /* ------------------------------------------------------------------ */
+
+    function infosPubliquesValides(d) {
+      return d.keys().hasOnly(['adresses', 'siteWeb', 'modifiePar', 'modifieLe'])
+        && d.keys().hasAll(['adresses', 'siteWeb', 'modifiePar', 'modifieLe'])
+        && d.adresses is string && d.adresses.size() <= 500
+        && estTexte(d.siteWeb, 8, 200) && d.siteWeb.matches('^https?://[^ ]+$')
+        && d.modifiePar == request.auth.uid
+        && d.modifieLe == request.time;
+    }
+
+    // Lecture d'un seul document par son chemin, sans liste, pour la page
+    // publique de vérification. Écriture réservée à l'administrateur.
+    match /infosPubliques/general {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if admin() && infosPubliquesValides(request.resource.data);
       allow delete: if false;
     }
 
