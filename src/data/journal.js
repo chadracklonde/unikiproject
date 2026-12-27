@@ -14,6 +14,8 @@ const ACTIONS = {
   carte_perdue: 'Carte déclarée perdue',
   remplacement_carte: 'Remplacement d’une carte',
   modification_signature: 'Signature et sceau modifiés',
+  validation_modification: 'Validation d’une modification',
+  abandon_modification: 'Abandon d’une modification',
 };
 
 export function libelleAction(code) {

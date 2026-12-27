@@ -1,5 +1,6 @@
 import { getAuthState } from '../auth.js';
 import { chargerAgent, enregistrerFiche } from '../data/agents.js';
+import { chargerModification } from '../data/modifications.js';
 import { chargerReglages } from '../data/reglages.js';
 import { setFlash } from '../flash.js';
 import {
@@ -11,6 +12,7 @@ import {
   anneeAcademique,
   dateIsoAujourdHui,
   dateIsoValide,
+  fusionner,
   nomComplet,
   statutLabel,
   validerFiche
@@ -45,11 +47,13 @@ async function monterFormulaire({ id, estCreation }) {
 
   let agent = null;
   let reglages;
+  let modification = null;
   try {
     [agent, reglages] = await Promise.all([
       estCreation ? Promise.resolve(null) : chargerAgent(id),
       chargerReglages(),
     ]);
+    if (agent?.carteImprimee) modification = await chargerModification(id);
   } catch (erreur) {
     if (!document.body.contains(racine)) return;
     racine.innerHTML = `
@@ -90,7 +94,14 @@ async function monterFormulaire({ id, estCreation }) {
     return;
   }
 
-  construireFormulaire({ racine, agent, reglages, estCreation, estAdmin });
+  // Le formulaire reprend la correction en attente, s’il y en a une.
+  construireFormulaire({
+    racine,
+    agent: agent && { ...fusionner(agent, modification), enAttente: Boolean(modification) },
+    reglages,
+    estCreation,
+    estAdmin,
+  });
 }
 
 function messageErreurChargement(erreur) {
@@ -372,10 +383,12 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin }) {
         <p class="aide note-statut">${
           estCreation
             ? 'À l’enregistrement, la fiche démarre au statut « Brouillon ». Seul l’administrateur peut ensuite valider la carte.'
-            : agent.statut === 'imprimee'
-              ? 'Cette carte est imprimée. Si vous modifiez la fiche, elle repassera au statut « Validée » et devra être réimprimée.'
+            : agent.carteImprimee
+              ? `Cette carte est imprimée : elle reste valide avec les informations actuelles. Vos modifications s’appliqueront à la prochaine impression${estAdmin ? '.' : ', après validation par l’administrateur.'}${agent.enAttente ? ' Une modification est déjà en attente : ce formulaire la reprend.' : ''}`
               : agent.statut === 'validee'
-                ? 'La carte est validée. Les modifications de fiche restent possibles avant l’impression.'
+                ? estAdmin
+                  ? 'La carte est validée. Les modifications de fiche restent possibles avant l’impression.'
+                  : 'La carte est validée. Si vous la modifiez, elle repassera en « Brouillon » et devra être revalidée.'
                 : agent.statut === 'brouillon'
                   ? 'La fiche est encore un brouillon : elle pourra être modifiée librement avant validation.'
                   : estAdmin
@@ -806,9 +819,12 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
       let message = estCreation
         ? `Fiche enregistrée : ${nomComplet(resultat.valeurs)} (carte n° ${enregistrement.numeroCarte}). Statut : brouillon.`
         : 'Modifications enregistrées.';
-      if (!estCreation && agent.statut === 'imprimee') {
-        message +=
-          ' La carte passe au statut « Validée » : réimprimez-la pour mettre la carte physique à jour.';
+      if (enregistrement.enAttente) {
+        message = enregistrement.approuvee
+          ? 'Modification enregistrée : réimprimez la carte pour l’appliquer.'
+          : 'Modification enregistrée : l’administrateur doit la valider. La carte actuelle reste valable.';
+      } else if (!estCreation && !estAdmin && agent.statut === 'validee') {
+        message = 'Modifications enregistrées. La carte repasse en « Brouillon » : elle doit être revalidée.';
       }
       setFlash(message, 'succes');
       window.dispatchEvent(

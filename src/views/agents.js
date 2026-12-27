@@ -1,4 +1,5 @@
 import { listerAgents } from '../data/agents.js';
+import { listerModifications } from '../data/modifications.js';
 import {
   CATEGORIES,
   CATEGORIE_LABELS,
@@ -79,6 +80,7 @@ function monter() {
   const filtreCategorie = document.querySelector('#filtre-categorie');
 
   let tous = [];
+  let attentes = new Map();
 
   const filtrer = () => {
     if (!tous) return;
@@ -156,7 +158,7 @@ function monter() {
 
     zone.innerHTML = `
       <ul class="liste-agents">
-        ${resultats.map((agent) => elementAgent(agent)).join('')}
+        ${resultats.map((agent) => elementAgent(agent, attentes.get(agent.id))).join('')}
       </ul>`;
   };
 
@@ -165,7 +167,9 @@ function monter() {
     zone.innerHTML = '<div class="chargement-liste" role="status">Chargement des fiches…</div>';
     compteur.hidden = true;
     try {
-      tous = await listerAgents();
+      const [agents, modifications] = await Promise.all([listerAgents(), listerModifications()]);
+      attentes = new Map(modifications.map((modification) => [modification.id, modification]));
+      tous = agents;
       tous.sort((a, b) =>
         nomComplet(a).localeCompare(nomComplet(b), 'fr', { sensitivity: 'base' })
       );
@@ -193,7 +197,7 @@ function monter() {
   charger();
 }
 
-function elementAgent(agent) {
+function elementAgent(agent, modification) {
   const etat = cardState(agent);
   const libelle = etat === 'expiree' ? 'Expirée' : statutLabel(agent.statut);
   const classe = etat === 'valide' || etat === 'inconnue' ? 'valide' : etat;
@@ -212,6 +216,7 @@ function elementAgent(agent) {
         </span>
         <span class="element-agent-meta">
           <span class="badge badge-${classe}">${escapeHtml(libelle)}</span>
+          ${modification ? `<span class="badge badge-brouillon">${modification.approuvee ? 'À réimprimer' : 'Modification à valider'}</span>` : ''}
           <span class="element-agent-numero">${escapeHtml(agent.numeroCarte || '')}</span>
         </span>
         <span class="element-agent-fleche" aria-hidden="true">${icon('arrowRight')}</span>

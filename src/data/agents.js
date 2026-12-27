@@ -146,6 +146,12 @@ export async function enregistrerFiche({
   // 1. Dépôt des photos (avant l'écriture atomique en base).
   let televersements = null;
   try {
+    // Refus avant le dépôt : la saisie ne pourrait pas retirer une photo orpheline.
+    const verrou = await getDoc(doc(db, 'matricules', nouvelleCle));
+    if (verrou.exists() && verrou.data().agentId !== id) {
+      throw new Error('Ce matricule est déjà utilisé par un autre agent.');
+    }
+
     if (photo) {
       const jeton = crypto.randomUUID().replaceAll('-', '').slice(0, 12);
       const originalPath = `originaux/${id}/${jeton}.jpg`;
@@ -289,7 +295,7 @@ export async function enregistrerFiche({
     return resultat;
   } catch (erreur) {
     // En cas d'échec après dépôt, retirer les nouveaux fichiers orphelins.
-    if (televersements) {
+    if (televersements && estAdmin) {
       supprimerSansErreur([televersements.publicPath, televersements.originalPath]);
     }
     throw traduireErreur(erreur);

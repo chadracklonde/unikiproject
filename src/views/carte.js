@@ -4,11 +4,18 @@ import { chargerAgent } from '../data/agents.js';
 import { chargerReglages } from '../data/reglages.js';
 import {
   changerStatutCarte,
+  confirmerImpression,
   enregistrerImpression,
+  ficheAImprimer,
   listerImpressions,
   remplacerCarte,
 } from '../data/cartes.js';
 import { chargerSignature } from '../data/signature.js';
+import {
+  abandonnerModification,
+  chargerModification,
+  validerModification,
+} from '../data/modifications.js';
 import {
   ajusterApercus,
   ajusterCartes,
@@ -16,9 +23,12 @@ import {
   preparerFeuilleImpression,
 } from '../card.js';
 import {
+  CATEGORIE_LABELS,
   cardState,
   imagesManquantes,
   carteImprimable,
+  differences,
+  newVerificationId,
   nomComplet,
   statutLabel,
   transitionAdminAutorisee,
@@ -45,6 +55,7 @@ async function monterCarte({ id, annonce = null }) {
   let impressions;
   let carte;
   let signature;
+  let modification = null;
   try {
     [agent, reglages] = await Promise.all([chargerAgent(id), chargerReglages()]);
     if (!agent) {
@@ -53,8 +64,15 @@ async function monterCarte({ id, annonce = null }) {
       return;
     }
     // Sans signature lisible, la page s’arrête : jamais d’impression amputée par erreur.
-    [impressions, signature] = await Promise.all([listerImpressions(id), chargerSignature()]);
-    carte = await preparerCarte(agent, reglages, { specimen: emulatorMode, signature });
+    [impressions, signature, modification] = await Promise.all([
+      listerImpressions(id),
+      chargerSignature(),
+      agent.carteImprimee ? chargerModification(id) : null,
+    ]);
+    carte = await preparerCarte(ficheAImprimer(agent, modification), reglages, {
+      specimen: emulatorMode,
+      signature,
+    });
   } catch (erreur) {
     if (!document.body.contains(racine)) return;
     racine.innerHTML = panneauErreurChargement(erreur);
@@ -63,8 +81,10 @@ async function monterCarte({ id, annonce = null }) {
   if (!document.body.contains(racine)) return;
 
   const estAdmin = getAuthState().role === 'admin';
-  const etat = cardState(agent);
-  const imprimable = carteImprimable(agent);
+  // Une correction approuvée peut renouveler une carte expirée.
+  const aImprimer = ficheAImprimer(agent, modification);
+  const etat = cardState(aImprimer);
+  const imprimable = carteImprimable(aImprimer);
 
   racine.innerHTML = gabaritCarte({
     agent,
@@ -77,6 +97,7 @@ async function monterCarte({ id, annonce = null }) {
     annonce,
     specimen: emulatorMode,
     manquantes: imagesManquantes(signature),
+    modification,
   });
   ajusterCartes(racine);
   ajusterApercus(racine);
@@ -111,32 +132,68 @@ async function monterCarte({ id, annonce = null }) {
     if (zoneEtatImpression) zoneEtatImpression.textContent = 'Préparation de l’impression…';
     const nomFace = face === 'recto' ? 'recto' : 'verso';
     let impressionLancee = false;
-    let reglagesActuels;
 
     try {
-      // Réglages et signature en vigueur au moment de l’impression.
-      let signatureActuelle;
-      [reglagesActuels, signatureActuelle] = await Promise.all([
+      // Fiche, réglages et signature en vigueur au moment de l’impression.
+      const [frais, attente, reglagesActuels, signatureActuelle] = await Promise.all([
+        chargerAgent(agent.id),
+        agent.carteImprimee ? chargerModification(agent.id) : null,
         chargerReglages(),
         chargerSignature(),
       ]);
-      const carteActuelle = await preparerCarte(agent, reglagesActuels, {
-        specimen: emulatorMode,
-        signature: signatureActuelle,
-      });
+      if (!frais) throw new Error('Fiche introuvable.');
+      const fiche = ficheAImprimer(frais, attente);
+      // Une carte déjà imprimée reçoit un nouveau code à chaque recto.
+      const code =
+        face === 'recto' && frais.carteImprimee ? newVerificationId() : frais.verificationId;
+      const carteActuelle = await preparerCarte(
+        { ...fiche, verificationId: code },
+        reglagesActuels,
+        { specimen: emulatorMode, signature: signatureActuelle }
+      );
       await preparerFeuilleImpression(face === 'recto' ? carteActuelle.recto : carteActuelle.verso);
       if (!document.body.contains(racine)) return;
       if (zoneEtatImpression) zoneEtatImpression.textContent = 'Ouverture de la boîte d’impression…';
       window.print();
       impressionLancee = true;
-      await enregistrerImpression({
-        agentId: agent.id,
-        face,
-        utilisateur,
-        nomRecteur: reglagesActuels.nomRecteur,
-      });
+
+      let annonceImpression = 'Impression du verso enregistrée.';
+      if (face === 'recto') {
+        const sortie = await demanderConfirmation({
+          titre: 'La carte est-elle bien sortie de l’imprimante ?',
+          texte: frais.carteImprimee
+            ? 'Répondez « Oui » seulement si la nouvelle carte est bien imprimée : l’ancien code QR cessera aussitôt d’être valide.'
+            : 'Répondez « Oui » seulement si la carte est bien imprimée.',
+          bouton: 'Oui, elle est sortie',
+          annuler: 'Non',
+        });
+        if (!document.body.contains(racine)) return;
+        if (!sortie) {
+          impressionEnCours = false;
+          desactiverImpression(false);
+          if (zoneEtatImpression) {
+            zoneEtatImpression.textContent = frais.carteImprimee
+              ? 'Rien n’a été enregistré : l’ancien code QR reste valable.'
+              : 'Impression non confirmée : relancez-la si nécessaire.';
+          }
+          return;
+        }
+        await confirmerImpression({
+          agentId: agent.id,
+          utilisateur,
+          verificationId: code,
+          ficheLe: frais.modifieLe,
+          modificationLe: attente?.approuvee ? attente.modifieLe : null,
+          nomRecteur: reglagesActuels.nomRecteur,
+        });
+        annonceImpression = frais.carteImprimee
+          ? 'Nouvelle carte enregistrée : l’ancien code QR n’est plus valide. Remettez la carte à l’agent et récupérez l’ancienne.'
+          : 'Impression du recto enregistrée.';
+      } else {
+        await enregistrerImpression({ agentId: agent.id, utilisateur });
+      }
       if (!document.body.contains(racine)) return;
-      await monterCarte({ id: agent.id, annonce: `Impression du ${nomFace} enregistrée.` });
+      await monterCarte({ id: agent.id, annonce: annonceImpression });
     } catch (erreur) {
       if (!document.body.contains(racine)) return;
       impressionEnCours = false;
@@ -258,6 +315,44 @@ async function monterCarte({ id, annonce = null }) {
     }
   };
 
+  /* ------------------- Modification en attente ---------------------- */
+
+  const traiterModification = async (action, annonceModification, confirmation) => {
+    if (confirmation && !(await demanderConfirmation(confirmation))) return;
+    const utilisateur = getAuthState().user;
+    const boutons = racine.querySelectorAll(
+      '[data-valider-modification], [data-abandonner-modification]'
+    );
+    for (const bouton of boutons) bouton.disabled = true;
+    try {
+      await action({ agentId: agent.id, modificationLe: modification.modifieLe, utilisateur });
+      if (!document.body.contains(racine)) return;
+      await monterCarte({ id: agent.id, annonce: annonceModification });
+    } catch (erreur) {
+      if (!document.body.contains(racine)) return;
+      for (const bouton of boutons) bouton.disabled = false;
+      afficherErreur(
+        racine.querySelector('#erreur-modification'),
+        erreur?.message || 'L’action a échoué. Réessayez dans un instant.'
+      );
+    }
+  };
+
+  racine.querySelector('[data-valider-modification]')?.addEventListener('click', () =>
+    traiterModification(
+      validerModification,
+      'Modification validée : réimprimez la carte pour l’appliquer.'
+    )
+  );
+  racine.querySelector('[data-abandonner-modification]')?.addEventListener('click', () =>
+    traiterModification(abandonnerModification, 'Modification abandonnée.', {
+      titre: 'Abandonner la modification ?',
+      texte: 'Les informations saisies seront perdues. La carte actuelle reste inchangée.',
+      bouton: 'Abandonner',
+      danger: true,
+    })
+  );
+
   const boutonRemplacement = racine.querySelector('[data-remplacer]');
   if (boutonRemplacement) {
     boutonRemplacement.addEventListener('click', lancerRemplacement);
@@ -279,6 +374,7 @@ function gabaritCarte({
   annonce,
   specimen,
   manquantes = [],
+  modification = null,
 }) {
   const nom = nomComplet(agent);
   const libelle = etat === 'expiree' ? 'Expirée' : statutLabel(agent.statut);
@@ -342,6 +438,8 @@ function gabaritCarte({
           ? `<div class="alerte alerte-avertissement" role="status">${icon('alert')}<p>Il manque : ${escapeHtml(manquantes.join(', '))}. La carte sera imprimée avec un espace vide. L’administrateur peut l’importer dans les réglages.</p></div>`
           : ''
       }
+
+      ${htmlModification({ agent, modification, estAdmin })}
 
       <section class="panneau panneau-apercu-carte" aria-labelledby="titre-apercu-carte">
         <h2 id="titre-apercu-carte">Aperçu de la carte</h2>
@@ -418,6 +516,41 @@ function gabaritCarte({
     </div>`;
 }
 
+function valeurLisible(champ, valeur) {
+  if (champ.startsWith('date')) return formatDateFr(valeur);
+  if (champ === 'categorie') return CATEGORIE_LABELS[valeur] || valeur;
+  if (typeof valeur === 'boolean') return valeur ? 'Oui' : 'Non';
+  return valeur === '' ? '(vide)' : String(valeur);
+}
+
+function htmlModification({ agent, modification, estAdmin }) {
+  if (!modification) return '';
+  const lignes = differences(agent, modification).map(({ champ, libelle, avant, apres }) => {
+    const montrer = (valeur) =>
+      champ === 'photoUrl'
+        ? `<img class="vignette-agent" src="${escapeHtml(valeur)}" alt="" width="46" height="59" />`
+        : escapeHtml(valeurLisible(champ, valeur));
+    return `<li><strong>${escapeHtml(libelle)}</strong> : ${montrer(avant)} → ${montrer(apres)}</li>`;
+  });
+  const etat = modification.approuvee
+    ? 'Modification validée : la prochaine impression du recto portera ces informations.'
+    : 'Modification en attente de validation par l’administrateur. La carte actuelle reste valable.';
+  const boutons = estAdmin
+    ? `<div class="actions-carte">
+        ${modification.approuvee ? '' : `<button type="button" class="bouton bouton-principal" data-valider-modification>${icon('check')} Valider la modification</button>`}
+        <button type="button" class="bouton bouton-secondaire" data-abandonner-modification>Abandonner</button>
+      </div>`
+    : '';
+  return `
+    <section class="panneau" data-modification aria-labelledby="titre-modification">
+      <h2 id="titre-modification">Modification de la carte</h2>
+      <p>${etat}</p>
+      <ul>${lignes.join('') || '<li>Aucune différence avec la carte actuelle.</li>'}</ul>
+      <div id="erreur-modification" class="alerte alerte-erreur" role="alert" tabindex="-1" hidden></div>
+      ${boutons}
+    </section>`;
+}
+
 function contenuImpression({ agent, etat, imprimable, estAdmin }) {
   if (!imprimable) {
     const alerte = alerteStatut({ agent, etat, estAdmin });
@@ -426,8 +559,8 @@ function contenuImpression({ agent, etat, imprimable, estAdmin }) {
 
   return `
     <p>${
-      agent.statut === 'imprimee'
-        ? 'Cette carte a déjà été imprimée. Réimprimez-la si nécessaire : le numéro et le code QR restent identiques.'
+      agent.carteImprimee
+        ? 'Cette carte a déjà été imprimée. Réimprimer le recto crée un nouveau code QR : l’ancienne carte devient « Non valide » quand vous confirmez que la nouvelle est sortie.'
         : 'La carte est validée. Imprimez le recto, retirez et retournez la carte, puis imprimez le verso.'
     }</p>
     <ol class="etapes-impression">
@@ -628,7 +761,7 @@ function messageStatutChange(ancien, nouveau) {
   return 'Carte annulée : le code QR est désactivé.';
 }
 
-function demanderConfirmation({ titre, texte, bouton, danger = false }) {
+function demanderConfirmation({ titre, texte, bouton, danger = false, annuler = 'Annuler' }) {
   return new Promise((resolve) => {
     const dialogue = document.createElement('dialog');
     dialogue.className = 'dialogue-confirmation';
@@ -638,7 +771,7 @@ function demanderConfirmation({ titre, texte, bouton, danger = false }) {
         <h2 id="dialogue-titre">${escapeHtml(titre)}</h2>
         <p>${escapeHtml(texte)}</p>
         <div class="dialogue-actions">
-          <button type="submit" value="annuler" class="bouton bouton-secondaire">Annuler</button>
+          <button type="submit" value="annuler" class="bouton bouton-secondaire">${escapeHtml(annuler)}</button>
           <button type="submit" value="confirmer" class="bouton ${danger ? 'bouton-danger-solide' : 'bouton-principal'}">${escapeHtml(bouton)}</button>
         </div>
       </form>`;
