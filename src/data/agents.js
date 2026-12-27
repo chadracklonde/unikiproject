@@ -8,13 +8,16 @@ import {
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { db, storage } from '../firebase.js';
+import { chargerModification, memeInstant } from './modifications.js';
 import {
   REGLAGES_DEFAUT,
+  CHAMPS_MODIFIABLES,
   STATUTS_MODIFIABLES,
   ajouterMois,
   anneeAcademique,
   fichePublique,
   formaterNumeroCarte,
+  fusionner,
   matriculeKey,
   newVerificationId,
   statutLabel,
@@ -101,6 +104,7 @@ export async function enregistrerFiche({
   const nomRecteur = reglages?.nomRecteur || '';
 
   let existant = null;
+  let modification = null;
   let verificationId;
   if (creation) {
     verificationId = newVerificationId();
@@ -113,24 +117,31 @@ export async function enregistrerFiche({
       );
     }
     verificationId = existant.verificationId;
+    if (existant.carteImprimee) modification = await chargerModification(idExistant);
   }
+  // Carte imprimée : la correction attend, la carte en circulation ne change pas.
+  const enAttente = Boolean(existant?.carteImprimee);
+  const base = existant ? fusionner(existant, modification) : null;
 
   // La durée de validité réglée par l'administrateur s'applique aux nouvelles
   // cartes. Pour une fiche existante, les dates ne changent que si la date de
   // délivrance a été modifiée.
-  const dateDelivranceModifiee = Boolean(existant && valeurs.dateDelivrance !== existant.dateDelivrance);
+  const dateDelivranceModifiee = Boolean(base && valeurs.dateDelivrance !== base.dateDelivrance);
   const dateExpiration =
     creation || dateDelivranceModifiee
       ? ajouterMois(valeurs.dateDelivrance, duree)
-      : existant.dateExpiration;
+      : base.dateExpiration;
   const anneeScolaire =
     creation || dateDelivranceModifiee
       ? anneeAcademique(valeurs.dateDelivrance)
-      : existant.anneeAcademique;
+      : base.anneeAcademique;
 
   const id = idExistant || doc(collection(db, 'agents')).id;
   const nouvelleCle = await matriculeKey(valeurs.matricule);
   const ancienneCle = existant ? await matriculeKey(existant.matricule) : null;
+  // Matricule déjà réservé par la modification précédente, à libérer s’il change.
+  const cleReservee =
+    base && base.matricule !== existant.matricule ? await matriculeKey(base.matricule) : null;
 
   // 1. Dépôt des photos (avant l'écriture atomique en base).
   let televersements = null;
@@ -148,10 +159,19 @@ export async function enregistrerFiche({
     // 2. Transaction : compteur, verrou de matricule, fiche privée, fiche publique, journal.
     const agentRef = doc(db, 'agents', id);
     const verificationRef = doc(db, 'verifications', verificationId);
+    const modificationRef = doc(db, 'modifications', id);
     const compteurRef = doc(db, 'compteurs', 'cartes');
     const nouvelleCleRef = doc(db, 'matricules', nouvelleCle);
     const cleChangee = !creation && ancienneCle !== nouvelleCle;
-    const ancienneCleRef = cleChangee ? doc(db, 'matricules', ancienneCle) : null;
+    // Carte imprimée : l’ancien matricule reste verrouillé, seul le réservé se libère.
+    const cleLiberee = enAttente
+      ? cleReservee && cleReservee !== nouvelleCle
+        ? cleReservee
+        : null
+      : cleChangee
+        ? ancienneCle
+        : null;
+    const cleLibereeRef = cleLiberee ? doc(db, 'matricules', cleLiberee) : null;
     const journalRef = doc(collection(db, 'journal'));
 
     const resultat = await runTransaction(db, async (transaction) => {
@@ -161,7 +181,11 @@ export async function enregistrerFiche({
         const snapActuel = await transaction.get(agentRef);
         if (!snapActuel.exists()) throw new Error('Fiche introuvable.');
         actuel = snapActuel.data();
-        if (actuel.matricule !== existant.matricule || actuel.verificationId !== verificationId) {
+        if (
+          actuel.matricule !== existant.matricule ||
+          actuel.verificationId !== verificationId ||
+          actuel.carteImprimee !== existant.carteImprimee
+        ) {
           throw new Error('La fiche a été modifiée entre-temps. Rechargez la page puis réessayez.');
         }
         if (!estAdmin && !STATUTS_MODIFIABLES.includes(actuel.statut)) {
@@ -171,20 +195,22 @@ export async function enregistrerFiche({
         }
       }
 
+      if (enAttente) {
+        const snapModification = await transaction.get(modificationRef);
+        const actuelle = snapModification.exists() ? snapModification.data() : null;
+        if (!memeInstant(actuelle?.modifieLe, modification?.modifieLe)) {
+          throw new Error('La fiche a été modifiée entre-temps. Rechargez la page puis réessayez.');
+        }
+      }
+
       const compteurSnap = creation ? await transaction.get(compteurRef) : null;
 
-      let verrouNouveau = null;
-      if (creation || cleChangee) {
-        verrouNouveau = await transaction.get(nouvelleCleRef);
-      }
-      if ((creation || cleChangee) && verrouNouveau.exists()) {
+      const reserver = creation || cleChangee;
+      const verrouNouveau = reserver ? await transaction.get(nouvelleCleRef) : null;
+      if (verrouNouveau?.exists() && verrouNouveau.data().agentId !== id) {
         throw new Error('Ce matricule est déjà utilisé par un autre agent.');
       }
-
-      let verrouAncien = null;
-      if (cleChangee) {
-        verrouAncien = await transaction.get(ancienneCleRef);
-      }
+      const verrouLibere = cleLibereeRef ? await transaction.get(cleLibereeRef) : null;
 
       // Numéro de carte automatique et séquentiel (création seulement).
       let numeroCarte;
@@ -199,19 +225,16 @@ export async function enregistrerFiche({
       }
 
       // Verrou de matricule.
-      if (cleChangee && verrouAncien?.exists() && verrouAncien.data().agentId === id) {
-        transaction.delete(ancienneCleRef);
+      if (verrouLibere?.exists() && verrouLibere.data().agentId === id) {
+        transaction.delete(cleLibereeRef);
       }
-      if (creation || cleChangee) {
+      if (reserver && !verrouNouveau.exists()) {
         transaction.set(nouvelleCleRef, { agentId: id, matricule: valeurs.matricule });
       }
 
       const horodatage = serverTimestamp();
-      const statut = creation
-        ? 'brouillon'
-        : actuel.statut === 'imprimee'
-          ? 'validee' // correction d'une fiche imprimée : réimpression obligatoire
-          : actuel.statut;
+      // Carte non imprimée corrigée par la saisie : l’administrateur la revalide.
+      const statut = creation ? 'brouillon' : enAttente || estAdmin ? actuel.statut : 'brouillon';
 
       const fiche = {
         ...valeurs,
@@ -220,19 +243,29 @@ export async function enregistrerFiche({
         anneeAcademique: anneeScolaire,
         statut,
         verificationId,
-        photoUrl: televersements ? televersements.photoUrl : actuel.photoUrl,
-        photoChemin: televersements ? televersements.publicPath : actuel.photoChemin,
+        carteImprimee: creation ? false : actuel.carteImprimee,
+        photoUrl: televersements ? televersements.photoUrl : base.photoUrl,
+        photoChemin: televersements ? televersements.publicPath : base.photoChemin,
         photoOriginalChemin: televersements
           ? televersements.originalPath
-          : actuel.photoOriginalChemin,
+          : base.photoOriginalChemin,
         creePar: creation ? utilisateur.uid : actuel.creePar,
         creeLe: creation ? horodatage : actuel.creeLe,
         modifiePar: utilisateur.uid,
         modifieLe: horodatage,
       };
 
-      transaction.set(agentRef, fiche);
-      transaction.set(verificationRef, fichePublique(fiche, nomRecteur));
+      if (enAttente) {
+        transaction.set(modificationRef, {
+          ...Object.fromEntries(CHAMPS_MODIFIABLES.map((champ) => [champ, fiche[champ]])),
+          approuvee: estAdmin,
+          modifiePar: utilisateur.uid,
+          modifieLe: horodatage,
+        });
+      } else {
+        transaction.set(agentRef, fiche);
+        transaction.set(verificationRef, fichePublique(fiche, nomRecteur, id));
+      }
       transaction.set(journalRef, {
         acteur: utilisateur.uid,
         action: creation ? 'creation_fiche' : 'modification_fiche',
@@ -240,12 +273,17 @@ export async function enregistrerFiche({
         date: serverTimestamp(),
       });
 
-      return { id, numeroCarte, statut, fiche };
+      return { id, numeroCarte, statut, fiche, enAttente, approuvee: enAttente && estAdmin };
     });
 
-    // 3. Anciennes photos devenues inutiles (nettoyage sans bloquer).
-    if (televersements && existant) {
-      supprimerSansErreur([existant.photoChemin, existant.photoOriginalChemin]);
+    // 3. Photos devenues inutiles (seul l’administrateur peut les supprimer). La
+    // photo de la carte en circulation est conservée.
+    if (televersements && existant && estAdmin) {
+      if (!enAttente) {
+        supprimerSansErreur([existant.photoChemin, existant.photoOriginalChemin]);
+      } else if (base.photoChemin !== existant.photoChemin) {
+        supprimerSansErreur([base.photoChemin, base.photoOriginalChemin]);
+      }
     }
 
     return resultat;
