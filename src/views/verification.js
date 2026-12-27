@@ -1,3 +1,4 @@
+import { urlPhoto } from '../data/photos.js';
 import { doc, getDoc } from 'firebase/firestore';
 import { db, firebaseConfigured } from '../firebase.js';
 import { chargerInfosPubliques } from '../data/reglages.js';
@@ -157,7 +158,7 @@ function etatErreur(titre, message) {
 
 function htmlFiche(fiche, etat, infos) {
   const nom = String(fiche.nom || 'Nom inconnu');
-  const photoUrl = urlSure(fiche.photoUrl);
+  const photoUrl = urlSure(urlPhoto(fiche.photoChemin));
   const emailPro = String(fiche.emailPro || '').trim();
   const nomRecteur = String(fiche.nomRecteur || '').trim();
   const categorie = CATEGORIE_LABELS[fiche.categorie] || String(fiche.categorie || '—');

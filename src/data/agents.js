@@ -6,9 +6,10 @@ import {
   runTransaction,
   serverTimestamp,
 } from 'firebase/firestore';
-import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { deleteObject, ref, uploadBytes } from 'firebase/storage';
 import { db, storage } from '../firebase.js';
 import { chargerModification, memeInstant } from './modifications.js';
+import { avecPhoto } from './photos.js';
 import {
   REGLAGES_DEFAUT,
   CHAMPS_MODIFIABLES,
@@ -26,13 +27,13 @@ import {
 
 export async function listerAgents() {
   const snap = await getDocs(collection(db, 'agents'));
-  return snap.docs.map((document) => ({ id: document.id, ...document.data() }));
+  return snap.docs.map((document) => avecPhoto({ id: document.id, ...document.data() }));
 }
 
 export async function chargerAgent(id) {
   const snap = await getDoc(doc(db, 'agents', id));
   if (!snap.exists()) return null;
-  return { id: snap.id, ...snap.data() };
+  return avecPhoto({ id: snap.id, ...snap.data() });
 }
 
 function traduireErreur(erreur) {
@@ -85,6 +86,8 @@ export async function enregistrerFiche({
   reglages,
   utilisateur,
   estAdmin = false,
+  ficheLe,
+  modificationLe,
 }) {
   const validation = validerFiche(brut);
   if (!validation.valide) {
@@ -118,6 +121,13 @@ export async function enregistrerFiche({
     }
     verificationId = existant.verificationId;
     if (existant.carteImprimee) modification = await chargerModification(idExistant);
+    // Le formulaire porte sur ce qui était affiché à son ouverture.
+    if (
+      !memeInstant(existant.modifieLe, ficheLe) ||
+      !memeInstant(modification?.modifieLe, modificationLe)
+    ) {
+      throw new Error('La fiche a été modifiée entre-temps. Rechargez la page puis réessayez.');
+    }
   }
   // Carte imprimée : la correction attend, la carte en circulation ne change pas.
   const enAttente = Boolean(existant?.carteImprimee);
@@ -155,11 +165,10 @@ export async function enregistrerFiche({
     if (photo) {
       const jeton = crypto.randomUUID().replaceAll('-', '').slice(0, 12);
       const originalPath = `originaux/${id}/${jeton}.jpg`;
-      const publicPath = `public/${verificationId}-${jeton}.jpg`;
+      const publicPath = `public/${id}-${jeton}.jpg`;
       await uploadBytes(ref(storage, originalPath), photo.original, { contentType: 'image/jpeg' });
       await uploadBytes(ref(storage, publicPath), photo.publique, { contentType: 'image/jpeg' });
-      const photoUrl = await getDownloadURL(ref(storage, publicPath));
-      televersements = { originalPath, publicPath, photoUrl };
+      televersements = { originalPath, publicPath };
     }
 
     // 2. Transaction : compteur, verrou de matricule, fiche privée, fiche publique, journal.
@@ -190,7 +199,8 @@ export async function enregistrerFiche({
         if (
           actuel.matricule !== existant.matricule ||
           actuel.verificationId !== verificationId ||
-          actuel.carteImprimee !== existant.carteImprimee
+          actuel.carteImprimee !== existant.carteImprimee ||
+          !memeInstant(actuel.modifieLe, existant.modifieLe)
         ) {
           throw new Error('La fiche a été modifiée entre-temps. Rechargez la page puis réessayez.');
         }
@@ -250,7 +260,6 @@ export async function enregistrerFiche({
         statut,
         verificationId,
         carteImprimee: creation ? false : actuel.carteImprimee,
-        photoUrl: televersements ? televersements.photoUrl : base.photoUrl,
         photoChemin: televersements ? televersements.publicPath : base.photoChemin,
         photoOriginalChemin: televersements
           ? televersements.originalPath

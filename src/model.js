@@ -345,8 +345,7 @@ const LIBELLES_CHAMPS = {
   dateDelivrance: 'Date de délivrance',
   dateExpiration: 'Date d’expiration',
   anneeAcademique: 'Année académique',
-  photoUrl: 'Photo',
-  photoChemin: '',
+  photoChemin: 'Photo',
   photoOriginalChemin: '',
 };
 
@@ -359,6 +358,8 @@ export function fusionner(agent, modification) {
   for (const champ of CHAMPS_MODIFIABLES) {
     if (champ in modification) fusion[champ] = modification[champ];
   }
+  // Adresse d’affichage, calculée à la lecture et jamais enregistrée.
+  if ('photoUrl' in modification) fusion.photoUrl = modification.photoUrl;
   return fusion;
 }
 
@@ -380,7 +381,7 @@ export function fichePublique(fiche, nomRecteur = '', agentId = '') {
   return {
     agentId,
     verificationId: fiche.verificationId,
-    photoUrl: fiche.photoUrl || '',
+    photoChemin: fiche.photoChemin || '',
     nom: nomComplet(fiche),
     matricule: fiche.matricule,
     fonction: fiche.fonction,

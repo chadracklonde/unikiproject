@@ -267,7 +267,7 @@ test('fiche publique : jamais l’adresse ni la date de naissance', () => {
     numeroCarte: 'UNIKI-2026-00001',
     anneeAcademique: '2026-2027',
     statut: 'brouillon',
-    photoUrl: 'https://exemple.test/photo.jpg',
+    photoChemin: 'public/a-1.jpg',
     dateExpiration: '2027-12-27',
     consentementEmail: true,
     emailPro: 'jean.kasongo@univ-kindu.ac.cd'
@@ -311,7 +311,7 @@ test('validation des réglages', () => {
 
 const agentModele = {
   nom: 'KASONGO', postnom: '', prenom: 'Jean', grade: 'Assistant', fonction: 'Enseignant',
-  adresse: 'Adresse fictive', dateNaissance: '1985-04-12', matricule: 'M-1', photoUrl: 'https://x.test/a.jpg',
+  adresse: 'Adresse fictive', dateNaissance: '1985-04-12', matricule: 'M-1', photoChemin: 'public/a-1.jpg',
   numeroCarte: 'UNIKI-2026-00001', statut: 'imprimee', verificationId: 'v1', consentementEmail: false, emailPro: '',
 };
 

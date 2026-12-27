@@ -8,9 +8,11 @@ import {
   enregistrerImpression,
   ficheAImprimer,
   listerImpressions,
+  verifierImprimable,
   remplacerCarte,
 } from '../data/cartes.js';
 import { chargerSignature } from '../data/signature.js';
+import { urlPhoto } from '../data/photos.js';
 import {
   abandonnerModification,
   chargerModification,
@@ -24,6 +26,7 @@ import {
 } from '../card.js';
 import {
   CATEGORIE_LABELS,
+  STATUTS_IMPRIMABLES,
   cardState,
   imagesManquantes,
   carteImprimable,
@@ -142,7 +145,7 @@ async function monterCarte({ id, annonce = null }) {
       // Fiche, réglages et signature en vigueur au moment de l’impression.
       const [frais, attente, reglagesActuels, signatureActuelle] = await Promise.all([
         chargerAgent(agent.id),
-        agent.carteImprimee ? chargerModification(agent.id) : null,
+        chargerModification(agent.id),
         chargerReglages(),
         chargerSignature(),
       ]);
@@ -157,6 +160,8 @@ async function monterCarte({ id, annonce = null }) {
         return;
       }
       const fiche = ficheAImprimer(frais, attente);
+      // Suspendue, perdue ou revenue en brouillon entre-temps : rien ne sort.
+      verifierImprimable(frais, fiche);
       // Une carte déjà imprimée reçoit un nouveau code à chaque recto.
       const code =
         face === 'recto' && frais.carteImprimee ? newVerificationId() : frais.verificationId;
@@ -192,17 +197,25 @@ async function monterCarte({ id, annonce = null }) {
           }
           return;
         }
-        await confirmerImpression({
+        const donnees = {
           agentId: agent.id,
           utilisateur,
           verificationId: code,
           ficheLe: frais.modifieLe,
           modificationLe: attente?.approuvee ? attente.modifieLe : null,
           nomRecteur: reglagesActuels.nomRecteur,
-        });
+        };
         annonceImpression = frais.carteImprimee
           ? 'Nouvelle carte enregistrée : l’ancien code QR n’est plus valide. Remettez la carte à l’agent et récupérez l’ancienne.'
           : 'Impression du recto enregistrée.';
+        try {
+          await confirmerImpression(donnees);
+        } catch (erreur) {
+          if (erreur?.message?.includes('modifiée pendant')) throw erreur;
+          if (!document.body.contains(racine)) return;
+          proposerReessai(donnees, annonceImpression, erreur);
+          return;
+        }
       } else {
         await enregistrerImpression({ agentId: agent.id, utilisateur });
       }
@@ -222,6 +235,27 @@ async function monterCarte({ id, annonce = null }) {
       );
     }
   };
+
+  // La carte est sortie mais l’écriture a échoué : on garde son code pour
+  // l’enregistrer sans réimprimer. Les boutons d’impression restent inactifs.
+  function proposerReessai(donnees, annonce, erreur) {
+    if (zoneEtatImpression) zoneEtatImpression.textContent = '';
+    zoneErreurImpression.innerHTML = `
+      <p>La carte est sortie, mais elle n’a pas pu être enregistrée : ${escapeHtml(erreur?.message || 'erreur inconnue.')}</p>
+      <p>Gardez cette page ouverte, rétablissez la connexion puis réessayez. Si vous abandonnez, détruisez la carte sortie : la précédente reste inchangée.</p>
+      <button type="button" class="bouton bouton-principal" data-reconfirmer>Réessayer l’enregistrement</button>`;
+    zoneErreurImpression.hidden = false;
+    zoneErreurImpression.focus();
+    zoneErreurImpression.querySelector('[data-reconfirmer]').addEventListener('click', async (evenement) => {
+      evenement.currentTarget.disabled = true;
+      try {
+        await confirmerImpression(donnees);
+        if (document.body.contains(racine)) await monterCarte({ id: agent.id, annonce });
+      } catch (nouvelleErreur) {
+        if (document.body.contains(racine)) proposerReessai(donnees, annonce, nouvelleErreur);
+      }
+    });
+  }
 
   for (const bouton of racine.querySelectorAll('[data-face]')) {
     bouton.addEventListener('click', () => lancerImpression(bouton.dataset.face));
@@ -257,7 +291,12 @@ async function monterCarte({ id, annonce = null }) {
 
     try {
       const ancienStatut = agent.statut;
-      await changerStatutCarte({ agentId: agent.id, nouveauStatut, utilisateur });
+      await changerStatutCarte({
+        agentId: agent.id,
+        nouveauStatut,
+        utilisateur,
+        ficheLe: agent.modifieLe,
+      });
       if (!document.body.contains(racine)) return;
       await monterCarte({
         id: agent.id,
@@ -542,14 +581,19 @@ function htmlModification({ agent, modification, estAdmin }) {
   if (!modification) return '';
   const lignes = differences(agent, modification).map(({ champ, libelle, avant, apres }) => {
     const montrer = (valeur) =>
-      champ === 'photoUrl'
-        ? `<img class="vignette-agent" src="${escapeHtml(valeur)}" alt="" width="46" height="59" />`
+      champ === 'photoChemin'
+        ? `<img class="vignette-agent" src="${escapeHtml(urlPhoto(valeur))}" alt="" width="46" height="59" />`
         : escapeHtml(valeurLisible(champ, valeur));
     return `<li><strong>${escapeHtml(libelle)}</strong> : ${montrer(avant)} → ${montrer(apres)}</li>`;
   });
+  const enVigueur = STATUTS_IMPRIMABLES.includes(agent.statut);
   const etat = modification.approuvee
-    ? 'Modification validée : la prochaine impression du recto portera ces informations.'
-    : 'Modification en attente de validation par l’administrateur. La carte actuelle reste valable.';
+    ? 'Modification validée : la prochaine impression du recto ou le remplacement portera ces informations.'
+    : `Modification en attente de validation par l’administrateur. ${
+        enVigueur
+          ? 'La carte actuelle reste valable.'
+          : `La carte actuelle n’est pas valide (${escapeHtml(statutLabel(agent.statut).toLowerCase())}).`
+      }`;
   const boutons = estAdmin
     ? `<div class="actions-carte">
         ${modification.approuvee ? '' : `<button type="button" class="bouton bouton-principal" data-valider-modification>${icon('check')} Valider la modification</button>`}

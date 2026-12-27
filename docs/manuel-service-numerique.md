@@ -34,7 +34,7 @@ Chaque réimpression du recto crée un **nouveau code QR**. Dès que vous répon
 ## Carte perdue ou volée
 
 1. L'administrateur choisit **Déclarer perdue** : la carte devient aussitôt « Non valide ».
-2. Puis **Remplacer** : nouvelle carte, nouveau numéro, nouveau code.
+2. Puis **Remplacer** : nouvelle carte, nouveau numéro, nouveau code. Une modification en attente doit d’abord être validée ou abandonnée.
 
 Une carte **suspendue** est aussi « Non valide » immédiatement ; l'administrateur peut la réactiver.
 
@@ -50,6 +50,7 @@ Photo, nom, matricule, fonction, grade, service, catégorie, numéro de carte, a
 | « Un texte dépasse de la carte » | Raccourcissez la fiche (fonction, grade, adresse). |
 | « Il manque : signature / sceau » | L'administrateur l'importe dans Réglages. |
 | « Ce matricule est déjà utilisé » | Cherchez la fiche existante ; une modification en attente réserve aussi son matricule. |
+| « La carte est sortie, mais elle n’a pas pu être enregistrée » | Gardez la page ouverte, rétablissez la connexion, **Réessayer l’enregistrement**. Sinon, détruisez la carte sortie. |
 | Mot de passe oublié | L'administrateur le réinitialise dans la console Firebase. |
 | Carte mal imprimée après « Oui » | Réimprimez : un nouveau code est créé et l'autre carte n'est plus valide. |
 

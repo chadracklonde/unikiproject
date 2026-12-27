@@ -10,10 +10,11 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { matriculeKey } from '../model.js';
+import { avecPhoto } from './photos.js';
 
 export async function chargerModification(agentId) {
   const snap = await getDoc(doc(db, 'modifications', agentId));
-  return snap.exists() ? snap.data() : null;
+  return snap.exists() ? avecPhoto(snap.data()) : null;
 }
 
 export async function listerModifications() {

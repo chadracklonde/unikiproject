@@ -75,7 +75,7 @@ export function ficheAImprimer(agent, modification) {
   return modification?.approuvee ? fusionner(agent, modification) : agent;
 }
 
-function verifierImprimable(agent, fiche) {
+export function verifierImprimable(agent, fiche) {
   if (!STATUTS_IMPRIMABLES.includes(agent.statut)) {
     throw new Error(
       `Cette carte ne peut pas être imprimée : elle est au statut « ${statutLabel(agent.statut).toLowerCase()} ».`
@@ -163,6 +163,16 @@ export async function confirmerImpression({
       const snap = await transaction.get(refs.agentRef);
       if (!snap.exists()) throw new Error('Fiche introuvable.');
       const agent = snap.data();
+      // Nouvel essai après une coupure : l’écriture était en fait déjà passée.
+      if (
+        agent.carteImprimee &&
+        agent.statut === 'imprimee' &&
+        agent.verificationId === verificationId &&
+        agent.modifiePar === utilisateur.uid &&
+        !memeInstant(agent.modifieLe, ficheLe)
+      ) {
+        return { premiereImpression: false, verificationId };
+      }
       const snapModification = await transaction.get(refs.modificationRef);
       const modification = snapModification.exists() ? snapModification.data() : null;
       const approuvee = modification?.approuvee ? modification : null;
@@ -231,7 +241,7 @@ export async function confirmerImpression({
  * Change le statut d'une carte (validation, suspension, perte, annulation ou
  * réactivation). Réservé à l'administrateur par les règles Firestore.
  */
-export async function changerStatutCarte({ agentId, nouveauStatut, utilisateur }) {
+export async function changerStatutCarte({ agentId, nouveauStatut, utilisateur, ficheLe }) {
   if (!utilisateur?.uid) {
     throw new Error('Votre session a expiré. Reconnectez-vous puis réessayez.');
   }
@@ -247,6 +257,11 @@ export async function changerStatutCarte({ agentId, nouveauStatut, utilisateur }
       const snap = await transaction.get(agentRef);
       if (!snap.exists()) throw new Error('Fiche introuvable.');
       const actuel = snap.data();
+
+      // Valider porte sur la fiche affichée. Suspendre ou annuler reste immédiat.
+      if (nouveauStatut === 'validee' && !memeInstant(actuel.modifieLe, ficheLe)) {
+        throw new Error('La fiche a changé depuis l’ouverture de la page. Rechargez-la et relisez-la.');
+      }
 
       if (!transitionAdminAutorisee(actuel.statut, nouveauStatut)) {
         throw new Error(
@@ -318,6 +333,11 @@ export async function remplacerCarte({ agentId, utilisateur }) {
       const modificationRef = doc(db, 'modifications', agentId);
       const snapModification = await transaction.get(modificationRef);
       const modification = snapModification.exists() ? snapModification.data() : null;
+      if (modification && !modification.approuvee) {
+        throw new Error(
+          'Une modification attend votre décision : validez-la ou abandonnez-la avant de remplacer la carte.'
+        );
+      }
       let ancienVerrou = null;
       if (modification && modification.matricule !== agent.matricule) {
         const cle = doc(db, 'matricules', await matriculeKey(agent.matricule));
@@ -331,7 +351,7 @@ export async function remplacerCarte({ agentId, utilisateur }) {
       const dateExpiration = ajouterMois(aujourdHui, duree);
       const anneeScolaire = anneeAcademique(aujourdHui);
 
-      // Le remplacement, fait par l’administrateur, intègre la correction en attente.
+      // Le remplacement reprend la correction approuvée par l’administrateur.
       const nouvelleCarte = {
         ...fusionner(agent, modification),
         carteImprimee: false,

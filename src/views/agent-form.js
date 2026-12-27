@@ -97,7 +97,11 @@ async function monterFormulaire({ id, estCreation }) {
   // Le formulaire reprend la correction en attente, s’il y en a une.
   construireFormulaire({
     racine,
-    agent: agent && { ...fusionner(agent, modification), enAttente: Boolean(modification) },
+    agent: agent && {
+      ...fusionner(agent, modification),
+      enAttente: Boolean(modification),
+      modificationLe: modification?.modifieLe,
+    },
     reglages,
     estCreation,
     estAdmin,
@@ -814,6 +818,8 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
         reglages,
         utilisateur,
         estAdmin,
+        ficheLe: agent?.modifieLe,
+        modificationLe: agent?.modificationLe,
       });
 
       let message = estCreation
