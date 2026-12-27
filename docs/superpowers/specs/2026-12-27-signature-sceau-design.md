@@ -1,6 +1,6 @@
 # Signature et sceau du Recteur sur la carte
 
-État : à valider.
+État : validée le 2026-12-27.
 
 ## But
 Chaque carte imprimée porte la signature et le sceau du Recteur, sans signature à la main sur le PVC.
