@@ -1,6 +1,6 @@
 # Sécurité et préparation de la mise en ligne
 
-État : à valider.
+État : validée le 2026-12-27.
 
 ## But
 Avant tout déploiement : ce qu'une carte affiche doit venir d'une fiche approuvée par l'administrateur.
