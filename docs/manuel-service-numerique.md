@@ -1,0 +1,59 @@
+# Manuel du service numérique — cartes de service
+
+## Les deux rôles
+
+| Action | Saisie | Administrateur |
+|---|---|---|
+| Créer et modifier une fiche | oui | oui |
+| Valider une carte ou une modification | non | oui |
+| Imprimer une carte validée | oui | oui |
+| Suspendre, déclarer perdue, annuler, remplacer | non | oui |
+| Réglages, signature, journal | non | oui |
+
+## Faire une carte
+
+1. **Fiches des agents > Nouvelle fiche** : remplissez les champs, ajoutez la photo, enregistrez.
+2. L'administrateur ouvre **Carte et impression** et valide.
+3. **Imprimer le recto**. Attendez que la carte sorte, puis répondez à la question **« La carte est-elle bien sortie de l'imprimante ? »**. Si rien n'est sorti, répondez **Non** : rien n'est enregistré.
+4. Retournez la carte dans le bac, puis **Imprimer le verso**.
+
+## Corriger une carte
+
+- **Pas encore imprimée** : modifiez la fiche. Si vous êtes en saisie, elle repasse en brouillon et l'administrateur la revalide.
+- **Déjà imprimée** : la carte de l'agent reste valide avec les anciennes informations. La modification attend la validation de l'administrateur, puis la réimpression.
+
+L'administrateur voit « avant → après » sur la page de la carte et peut **Valider** ou **Abandonner**.
+
+## Réimprimer
+
+Chaque réimpression du recto crée un **nouveau code QR**. Dès que vous répondez « Oui », l'ancienne carte affiche « Non valide ».
+
+1. Réimprimez seulement si l'agent peut recevoir la nouvelle carte.
+2. Récupérez l'ancienne carte et détruisez-la.
+
+## Carte perdue ou volée
+
+1. L'administrateur choisit **Déclarer perdue** : la carte devient aussitôt « Non valide ».
+2. Puis **Remplacer** : nouvelle carte, nouveau numéro, nouveau code.
+
+Une carte **suspendue** est aussi « Non valide » immédiatement ; l'administrateur peut la réactiver.
+
+## Ce que voit la personne qui scanne
+
+Photo, nom, matricule, fonction, grade, service, catégorie, numéro de carte, années, dates et état ; l'e-mail professionnel seulement avec l'accord de l'agent. **Jamais** l'adresse ni la date de naissance.
+
+## En cas de problème
+
+| Message ou situation | Que faire |
+|---|---|
+| « La fiche a été modifiée pendant l'impression. Réimprimez. » | Détruisez la carte sortie, puis relancez l'impression. |
+| « Un texte dépasse de la carte » | Raccourcissez la fiche (fonction, grade, adresse). |
+| « Il manque : signature / sceau » | L'administrateur l'importe dans Réglages. |
+| « Ce matricule est déjà utilisé » | Cherchez la fiche existante ; une modification en attente réserve aussi son matricule. |
+| Mot de passe oublié | L'administrateur le réinitialise dans la console Firebase. |
+| Carte mal imprimée après « Oui » | Réimprimez : un nouveau code est créé et l'autre carte n'est plus valide. |
+
+## Chaque semaine
+
+- Consultez le **Journal** pour repérer une action inattendue.
+- Traitez les fiches marquées « Modification à valider ».

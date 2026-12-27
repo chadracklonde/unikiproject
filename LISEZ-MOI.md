@@ -24,14 +24,18 @@ Le socle, le module **fiches des agents**, le module **carte, code QR et impress
 
 ### Statuts d’une carte
 
-Cycle enregistré : `brouillon` → `validee` → `imprimee`, puis `suspendue`, `perdue` ou `annulee`. Le statut `expiree` est calculé à la consultation selon la date d’expiration. Seul l’administrateur valide, suspend, déclare perdue, annule ou réactive une carte ; l’agent de saisie peut imprimer une carte validée et remettre en validée une fiche imprimée corrigée (réimpression obligatoire). Une fiche suspendue, perdue ou annulée n’est modifiable que par l’administrateur et ne peut pas être supprimée. Une réimpression ne rend jamais une carte valide : une carte suspendue, perdue ou annulée ne peut pas être imprimée.
+Cycle enregistré : `brouillon` → `validee` → `imprimee`, puis `suspendue`, `perdue` ou `annulee`. Le statut `expiree` est calculé à la consultation selon la date d’expiration. Seul l’administrateur valide, suspend, déclare perdue, annule ou réactive une carte. Une fiche suspendue, perdue ou annulée n’est modifiable que par l’administrateur, ne peut pas être supprimée ni imprimée.
+
+**Corrections** : avant la première impression, une modification par la saisie remet la fiche en brouillon. Après, la carte en circulation reste valide ; la modification est gardée à part (`modifications/{agentId}`), approuvée par l’administrateur puis appliquée quand l’impression est confirmée.
+
+**Réimpression** : chaque réimpression du recto crée un nouveau code QR ; l’ancien répond « Non valide » dès la confirmation.
 
 La durée de validité réglée par l’administrateur s’applique aux nouvelles cartes et n’est pas imprimée sur la carte ; la modifier ne change ni les cartes existantes ni les codes QR.
 
 ### Carte, code QR et impression
 
 - **Modèle « Officiel »** : recto avec bandeau bleu et filet jaune, logo, mentions de la République et du ministère, photo, numéro de carte, nom, date de naissance, fonction, grade, matricule, adresse, code QR et espace de signature « Le Recteur », année académique ; verso identique pour toutes les cartes (logo, devise « Travail, Qualité, Excellence », message aux autorités). La signature et le sceau du Recteur s’ajoutent sous le code QR dès qu’ils sont importés (voir ci-dessous).
-- **Code QR** : contient uniquement l’adresse `https://unikicartes.web.app/v/<verificationId>` (base modifiable dans les réglages). L’identifiant ne change jamais pour une même carte.
+- **Code QR** : contient uniquement l’adresse `https://unikicartes.web.app/v/<verificationId>` (base modifiable dans les réglages). L’identifiant change à chaque réimpression du recto.
 - **Page carte** (`/agents/<id>/carte`, accessible depuis la fiche agent) : aperçu recto/verso, informations, impression du recto puis du verso avec consigne pour retourner la carte, historique des impressions et, pour l’administrateur, gestion du statut avec confirmation.
 - **Impression** : depuis l’ordinateur relié à l’imprimante **Evolis Primacy** (pilote et logiciels de l’imprimante), format CR80 85,6 × 54 mm, marges « aucune », échelle 100 %, graphiques d’arrière-plan activés. Le navigateur ouvre la boîte d’impression ; l’application ne pilote pas l’imprimante directement. Chaque impression (recto, verso, réimpression) est enregistrée dans `agents/{id}/impressions` (qui, quand, quelle face) et dans le journal.
 - **Page de test** (`/test-impression`, accessible au personnel) : carte fictive portant la mention **SPÉCIMEN** sur ses deux faces, sans aucune donnée réelle et sans écriture dans la base. La mention SPÉCIMEN apparaît aussi sur les cartes en mode émulateur ; en production réelle, les cartes des agents ne la portent jamais, seule la page de test l’affiche.
@@ -133,7 +137,7 @@ FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 node scripts/set-role.mjs jean.k admi
 
 ## Configuration Firebase réelle
 
-Copiez `.env.example` vers `.env.local`, passez `VITE_USE_EMULATORS=false` et renseignez les valeurs de l’application web Firebase. Le fichier `.env.local` et le fichier `.env.production` sont ignorés par Git.
+Copiez `.env.example` vers `.env.production.local`, passez `VITE_USE_EMULATORS=false` et renseignez les valeurs de l’application web Firebase. Ces fichiers sont ignorés par Git. N’utilisez pas `.env.local` pour la production : le serveur de développement le lirait aussi.
 
 La configuration web Firebase n’est pas un secret, mais les **clés de compte de service**, mots de passe, jetons et données réelles ne doivent jamais être déposés dans Git.
 
@@ -158,5 +162,7 @@ Pour un essai manuel, les émulateurs et l’application démarrent avec `npm ru
 - Données fictives uniquement pour les essais, avec la mention **SPÉCIMEN**.
 - Ne jamais déposer dans Git : données ou photos d’agents, mots de passe, clés de compte de service, signature ou sceau non autorisés.
 - Tester les règles de sécurité avec les émulateurs avant tout déploiement.
+
+Mise en ligne : [guide](docs/mise-en-ligne.md). Utilisation : [manuel du service numérique](docs/manuel-service-numerique.md).
 
 Références : [cahier des charges](docs/cahier-des-charges.md), [maquette de la carte](docs/maquette-carte-officiel.png), [prompts de travail](docs/prompts.md).
