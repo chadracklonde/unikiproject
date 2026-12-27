@@ -90,3 +90,6 @@ export function escapeHtml(value) {
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
 }
+
+// La même mention au pied de tous les écrans, page publique comprise.
+export const SIGNATURE_PIED = 'Service numérique · Université de Kindu<br />Made by <a href="https://wa.me/243814479335" target="_blank" rel="noopener noreferrer">Chadrack Londe</a>';

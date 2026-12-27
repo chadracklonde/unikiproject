@@ -8,7 +8,7 @@ import {
   subscribeAuth
 } from './auth.js';
 import { loginEmail, roleLabel } from './model.js';
-import { escapeHtml, icon } from './ui.js';
+import { SIGNATURE_PIED, escapeHtml, icon } from './ui.js';
 import { consumeFlash } from './flash.js';
 import { effacerBrouillon } from './brouillon.js';
 import { vueAgents } from './views/agents.js';
@@ -21,9 +21,6 @@ import { vueUtilisateurs } from './views/utilisateurs.js';
 import { vueCompte } from './views/compte.js';
 import { afficherVerificationPublique } from './views/verification.js';
 import { viderFeuilleImpression } from './card.js';
-
-// La même mention sur l'écran de connexion et sur tous les écrans de l'application.
-const SIGNATURE_PIED = 'Service numérique · Université de Kindu<br />Made by <a href="https://wa.me/243814479335" target="_blank" rel="noopener noreferrer">Chadrack Londe</a>';
 
 const root = document.querySelector('#app');
 

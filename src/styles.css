@@ -979,6 +979,7 @@ p {
 }
 
 .contenu-application ~ .pied { justify-content: center; text-align: center; }
+.pied-public { text-align: center; }
 
 .navigation-mobile {
   display: none;

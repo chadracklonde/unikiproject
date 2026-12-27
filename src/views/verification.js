@@ -11,7 +11,7 @@ import {
   lienAppel,
   lienWhatsApp,
 } from '../model.js';
-import { escapeHtml, formatDateFr, icon } from '../ui.js';
+import { SIGNATURE_PIED, escapeHtml, formatDateFr, icon } from '../ui.js';
 
 // Un identifiant de vérification est un jeton aléatoire (UUID sans tirets).
 const ID_VALIDE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -119,7 +119,7 @@ function squelette(contenu) {
         ${contenu}
       </main>
       <footer class="pied pied-public">
-        <p>Université de Kindu · Service numérique</p>
+        <p>${SIGNATURE_PIED}</p>
       </footer>
     </div>`;
 }
