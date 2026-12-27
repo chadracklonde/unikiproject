@@ -324,10 +324,61 @@ export function validerFiche(brut = {}, { aujourdHui = dateIsoAujourdHui() } = {
   return { valide: Object.keys(erreurs).length === 0, erreurs, valeurs };
 }
 
+// Champs du formulaire et de la photo : ceux qu’une correction peut changer.
+// Le libellé vide marque un champ technique, non montré à l’administrateur.
+const LIBELLES_CHAMPS = {
+  nom: 'Nom',
+  postnom: 'Postnom',
+  prenom: 'Prénom',
+  dateNaissance: 'Date de naissance',
+  adresse: 'Adresse',
+  fonction: 'Fonction',
+  grade: 'Grade',
+  service: 'Service',
+  categorie: 'Catégorie',
+  matricule: 'Matricule',
+  anneeEngagement: 'Année d’engagement',
+  emailPro: 'E-mail professionnel',
+  consentementEmail: 'Accord pour afficher l’e-mail',
+  consentementPhoto: '',
+  consentementDonnees: '',
+  dateDelivrance: 'Date de délivrance',
+  dateExpiration: 'Date d’expiration',
+  anneeAcademique: 'Année académique',
+  photoUrl: 'Photo',
+  photoChemin: '',
+  photoOriginalChemin: '',
+};
+
+export const CHAMPS_MODIFIABLES = Object.keys(LIBELLES_CHAMPS);
+
+// Fiche telle qu’elle sera une fois la modification en attente appliquée.
+export function fusionner(agent, modification) {
+  if (!modification) return agent;
+  const fusion = { ...agent };
+  for (const champ of CHAMPS_MODIFIABLES) {
+    if (champ in modification) fusion[champ] = modification[champ];
+  }
+  return fusion;
+}
+
+export function differences(agent, modification) {
+  const apres = fusionner(agent, modification);
+  return CHAMPS_MODIFIABLES.filter(
+    (champ) => LIBELLES_CHAMPS[champ] && agent[champ] !== apres[champ]
+  ).map((champ) => ({
+    champ,
+    libelle: LIBELLES_CHAMPS[champ],
+    avant: agent[champ],
+    apres: apres[champ],
+  }));
+}
+
 // Champs recopiés dans la fiche publique de vérification.
 // JAMAIS l'adresse personnelle ni la date de naissance.
-export function fichePublique(fiche, nomRecteur = '') {
+export function fichePublique(fiche, nomRecteur = '', agentId = '') {
   return {
+    agentId,
     verificationId: fiche.verificationId,
     photoUrl: fiche.photoUrl || '',
     nom: nomComplet(fiche),

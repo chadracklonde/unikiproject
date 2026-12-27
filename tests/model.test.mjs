@@ -13,6 +13,8 @@ import {
   dateIsoAujourdHui,
   dateIsoValide,
   etatPublic,
+  differences,
+  fusionner,
   fichePublique,
   formatDateCourte,
   formaterNumeroCarte,
@@ -305,4 +307,35 @@ test('validation des réglages', () => {
   assert.ok(invalides.erreurs.siteWeb);
   assert.ok(invalides.erreurs.adresseVerification);
   assert.equal(validerReglages({ ...valides.valeurs, dureeValidite: 121 }).valide, false);
+});
+
+const agentModele = {
+  nom: 'KASONGO', postnom: '', prenom: 'Jean', grade: 'Assistant', fonction: 'Enseignant',
+  adresse: 'Adresse fictive', dateNaissance: '1985-04-12', matricule: 'M-1', photoUrl: 'https://x.test/a.jpg',
+  numeroCarte: 'UNIKI-2026-00001', statut: 'imprimee', verificationId: 'v1', consentementEmail: false, emailPro: '',
+};
+
+test('modification en attente : fusion sans toucher au numéro, au statut ni au code', () => {
+  const fusion = fusionner(agentModele, {
+    grade: 'Chef de travaux', numeroCarte: 'X', statut: 'brouillon', verificationId: 'v2', approuvee: true,
+  });
+  assert.equal(fusion.grade, 'Chef de travaux');
+  assert.equal(fusion.numeroCarte, 'UNIKI-2026-00001');
+  assert.equal(fusion.statut, 'imprimee');
+  assert.equal(fusion.verificationId, 'v1');
+  assert.equal('approuvee' in fusion, false);
+  assert.equal(fusionner(agentModele, null), agentModele);
+});
+
+test('modification en attente : liste des différences', () => {
+  assert.deepEqual(differences(agentModele, { ...agentModele, grade: 'Chef de travaux' }), [
+    { champ: 'grade', libelle: 'Grade', avant: 'Assistant', apres: 'Chef de travaux' },
+  ]);
+});
+
+test('fiche publique : identifiant de la fiche, sans donnée privée', () => {
+  const publique = fichePublique(agentModele, '', 'agent-1');
+  assert.equal(publique.agentId, 'agent-1');
+  assert.equal('adresse' in publique, false);
+  assert.equal('dateNaissance' in publique, false);
 });
