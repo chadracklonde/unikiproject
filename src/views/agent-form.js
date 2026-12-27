@@ -1,4 +1,5 @@
 import { getAuthState } from '../auth.js';
+import { effacerBrouillon, garderBrouillon, lireBrouillon } from '../brouillon.js';
 import { chargerAgent, enregistrerFiche } from '../data/agents.js';
 import { chargerModification } from '../data/modifications.js';
 import { chargerReglages } from '../data/reglages.js';
@@ -573,6 +574,40 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
     return valeurs;
   };
 
+  // Nouvelle fiche : la saisie est gardée tant qu’elle n’est pas enregistrée.
+  const uid = getAuthState().user?.uid;
+  const garder = () => {
+    if (estCreation && uid) garderBrouillon(localStorage, uid, lireValeurs());
+  };
+  const repris = estCreation && uid ? lireBrouillon(localStorage, uid) : null;
+  if (repris) {
+    for (const id of champsTexte) {
+      const champ = formulaire.querySelector(`#${id}`);
+      if (champ && repris[id]) champ.value = repris[id];
+    }
+    for (const id of champsCase) {
+      const champ = formulaire.querySelector(`#${id}`);
+      if (champ) champ.checked = Boolean(repris[id]);
+    }
+    majApercuCarte();
+    formulaire.insertAdjacentHTML(
+      'afterbegin',
+      `<div class="alerte alerte-avertissement" role="status" data-brouillon><p>Saisie non enregistrée reprise. Ajoutez de nouveau la photo.</p>
+        <button type="button" class="bouton bouton-secondaire" data-effacer-brouillon>Effacer</button></div>`
+    );
+    formulaire.querySelector('[data-effacer-brouillon]').addEventListener('click', () => {
+      effacerBrouillon(localStorage, uid);
+      formulaire.reset();
+      formulaire.querySelector('[data-brouillon]').remove();
+      majApercuCarte();
+    });
+  }
+  formulaire.querySelector('.actions-formulaire a')?.addEventListener('click', () => {
+    if (estCreation && uid) effacerBrouillon(localStorage, uid);
+  });
+  formulaire.addEventListener('input', garder);
+  formulaire.addEventListener('change', garder);
+
   formulaire.addEventListener('input', (evenement) => {
     const id = evenement.target?.id;
     if (!id) return;
@@ -815,6 +850,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
         ficheLe: agent?.modifieLe,
         modificationLe: agent?.modificationLe,
       });
+      if (estCreation) effacerBrouillon(localStorage, utilisateur.uid);
 
       let message = estCreation
         ? `Fiche enregistrée : ${nomComplet(resultat.valeurs)} (carte n° ${enregistrement.numeroCarte}). Statut : brouillon.`

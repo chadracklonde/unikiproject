@@ -10,6 +10,7 @@ import {
 import { loginEmail, roleLabel } from './model.js';
 import { escapeHtml, icon } from './ui.js';
 import { consumeFlash } from './flash.js';
+import { effacerBrouillon } from './brouillon.js';
 import { vueAgents } from './views/agents.js';
 import { vueFormulaireAgent } from './views/agent-form.js';
 import { vueCarte } from './views/carte.js';
@@ -92,6 +93,8 @@ document.addEventListener('click', (event) => {
 async function deconnecter(bouton) {
   bouton.disabled = true;
   try {
+    // Ordinateur partagé : la saisie en cours ne reste pas après la déconnexion.
+    effacerBrouillon(localStorage, getAuthState().user?.uid);
     await logout();
     // L'état d'authentification redirige vers la page de connexion.
   } catch {
@@ -315,7 +318,7 @@ function afficherConnexion() {
 
           <div class="note-connexion">
             <p><strong>Compte :</strong> les comptes sont créés uniquement par l’administrateur.</p>
-            <p><strong>Mot de passe oublié :</strong> demandez sa réinitialisation à l’administrateur.</p>
+            <p><strong>Mot de passe oublié :</strong> demandez un nouveau compte à l’administrateur.</p>
           </div>
         </div>
         <p class="mention-legale">Service numérique · Université de Kindu<br />Made by <a href="https://wa.me/243814479335" target="_blank" rel="noopener noreferrer">Chadrack Londe</a></p>
@@ -572,6 +575,14 @@ function pageAccueil(role, nomUtilisateur) {
     },
     estAdmin
       ? {
+          href: '/utilisateurs',
+          icone: 'agents',
+          titre: 'Utilisateurs',
+          texte: 'Ajouter les personnes qui se connectent, choisir leur rôle, les bloquer.'
+        }
+      : null,
+    estAdmin
+      ? {
           href: '/reglages',
           icone: 'reglages',
           titre: 'Réglages',
@@ -625,7 +636,7 @@ function pageAccueil(role, nomUtilisateur) {
                 ? '<p>En tant qu’administrateur, vous gérez les comptes, validez, suspendez ou annulez les cartes, modifiez les réglages et consultez le journal.</p>'
                 : '<p>En tant qu’agent de saisie, vous créez et modifiez les fiches et imprimez les cartes validées. La validation, la suspension et les réglages sont réservés à l’administrateur.</p>'
             }
-            <p class="note">Compte : <strong>${escapeHtml(nomUtilisateur)}</strong>. Pour changer de rôle ou réinitialiser votre mot de passe, contactez l’administrateur.</p>
+            <p class="note">Compte : <strong>${escapeHtml(nomUtilisateur)}</strong>. Pour changer de mot de passe, touchez votre nom en haut de l’écran. Pour changer de rôle, contactez l’administrateur.</p>
           </section>
           <section class="panneau panneau-info" aria-labelledby="titre-securite">
             <h2 id="titre-securite">Bon à savoir</h2>
