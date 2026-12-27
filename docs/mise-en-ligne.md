@@ -1,6 +1,6 @@
 # Mise en ligne de UNIKI
 
-Guide pour le service numérique. **Rien n'est encore en ligne.** Ne déployez qu'après accord explicite de l'Université.
+Guide pour le service numérique. **Première mise en ligne le 27 décembre 2026** (règles et application), inscription libre bloquée. Essai réel à faire avant la production. Ne redéployez qu'après accord.
 
 Identifiant du projet Firebase choisi : **`unikiagents`** (adresse `https://unikiagents.web.app`). S'il n'est pas disponible à la création, prévenez avant de continuer : l'adresse est aussi dans l'application.
 
