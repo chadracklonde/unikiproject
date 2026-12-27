@@ -317,13 +317,23 @@ service cloud.firestore {
     /* Journal (ajout seul)                                                */
     /* ------------------------------------------------------------------ */
 
+    function actionSurFiche(d) {
+      return d.action in ['creation_fiche', 'modification_fiche', 'impression_carte', 'reimpression_carte']
+        || (admin() && d.action in ['validation_carte', 'reactivation_carte', 'suspension_carte',
+          'annulation_carte', 'carte_perdue', 'remplacement_carte',
+          'validation_modification', 'abandon_modification']);
+    }
+
     function journalValide(d) {
-      return d.keys().hasOnly(['acteur', 'action', 'agentId', 'date'])
+      return d.keys().hasOnly(['acteur', 'action', 'agentId', 'date', 'detail'])
         && d.keys().hasAll(['acteur', 'action', 'agentId', 'date'])
         && d.acteur == request.auth.uid
-        && estTexte(d.action, 3, 40)
-        && (d.agentId == null || estTexte(d.agentId, 1, 60))
-        && d.date == request.time;
+        && d.date == request.time
+        && d.get('detail', '') is string && d.get('detail', '').size() <= 120
+        && (d.agentId == null
+          ? admin() && d.action in ['modification_reglages', 'modification_signature']
+          : actionSurFiche(d) && estTexte(d.agentId, 1, 60)
+            && existsAfter(/databases/$(database)/documents/agents/$(d.agentId)));
     }
 
     match /journal/{id} {

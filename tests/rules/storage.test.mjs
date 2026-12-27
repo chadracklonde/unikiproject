@@ -68,3 +68,17 @@ test('seules les images de moins de 2 Mo sont acceptées', async () => {
     saisie().ref('public/trop-gros.jpg').put(tropGros, { contentType: 'image/jpeg' })
   );
 });
+
+const admin = () =>
+  testEnv.authenticatedContext('admin1', { role: 'admin' }).storage();
+
+test('photos : ni écrasement ni suppression par la saisie', async () => {
+  for (const chemin of ['public/photo-9.jpg', 'originaux/agent-9/photo.jpg']) {
+    const deposer = (s) => s.ref(chemin).put(photoJpeg(), { contentType: 'image/jpeg' });
+    await assertSucceeds(deposer(saisie()));
+    await assertFails(deposer(saisie()));
+    await assertFails(deposer(admin()));
+    await assertFails(saisie().ref(chemin).delete());
+    await assertSucceeds(admin().ref(chemin).delete());
+  }
+});

@@ -557,6 +557,7 @@ test('remplacement : une carte perdue peut être remplacée par l’administrate
 /* ------------------------------------------------------------------ */
 
 test('journal : ajout seul par le personnel, lecture réservée à l’administrateur', async () => {
+  await semer('agents/agent-1', fiche());
   const dbSaisie = saisie();
   await assertSucceeds(setDoc(doc(dbSaisie, 'journal/j1'), journalValide()));
   await assertFails(setDoc(doc(dbSaisie, 'journal/j2'), journalValide({ acteur: 'admin1' })));
@@ -571,6 +572,21 @@ test('journal : ajout seul par le personnel, lecture réservée à l’administr
   await assertSucceeds(setDoc(doc(dbAdmin, 'journal/j5'), journalValide({ acteur: 'admin1' })));
   await assertFails(updateDoc(doc(dbAdmin, 'journal/j1'), { action: 'falsifiee' }));
   await assertFails(deleteDoc(doc(dbAdmin, 'journal/j1')));
+});
+
+test('journal : actions contrôlées', async () => {
+  await semer('agents/agent-1', fiche());
+  const ecrire = (db, id, extra) => setDoc(doc(db, 'journal', id), journalValide(extra));
+  await assertFails(ecrire(saisie(), 'a', { action: 'validation_carte' }));
+  await assertFails(ecrire(saisie(), 'b', { action: 'action_inventee' }));
+  await assertFails(ecrire(saisie(), 'c', { agentId: 'inexistant' }));
+  await assertFails(ecrire(saisie(), 'd', { agentId: null }));
+  await assertFails(ecrire(saisie(), 'e', { action: 'modification_reglages', agentId: null }));
+  await assertSucceeds(ecrire(saisie(), 'f', { action: 'reimpression_carte' }));
+  await assertSucceeds(ecrire(admin(), 'g', { acteur: 'admin1', action: 'modification_reglages', agentId: null }));
+  await assertSucceeds(ecrire(admin(), 'h', { acteur: 'admin1', action: 'validation_carte' }));
+  await assertSucceeds(ecrire(admin(), 'i', { acteur: 'admin1', action: 'modification_signature', agentId: null, detail: 'sceau' }));
+  await assertFails(ecrire(admin(), 'j', { acteur: 'admin1', action: 'modification_signature', agentId: null, detail: 'x'.repeat(121) }));
 });
 
 /* ------------------------------------------------------------------ */

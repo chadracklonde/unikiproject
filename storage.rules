@@ -6,6 +6,10 @@ service firebase.storage {
       return request.auth != null && request.auth.token.role in ['admin', 'saisie'];
     }
 
+    function admin() {
+      return request.auth != null && request.auth.token.role == 'admin';
+    }
+
     function imageValide() {
       return request.resource != null
         && request.resource.size > 0
@@ -17,8 +21,8 @@ service firebase.storage {
     match /originaux/{agentId}/{file} {
       allow get: if staff();
       allow list: if false;
-      allow create, update: if staff() && imageValide();
-      allow delete: if staff();
+      allow create: if staff() && resource == null && imageValide();
+      allow delete: if admin();
     }
 
     // Photos publiques (nom de fichier aléatoire lié à l'identifiant de vérification) :
@@ -26,8 +30,8 @@ service firebase.storage {
     match /public/{file} {
       allow get: if true;
       allow list: if false;
-      allow create, update: if staff() && imageValide();
-      allow delete: if staff();
+      allow create: if staff() && resource == null && imageValide();
+      allow delete: if admin();
     }
   }
 }
