@@ -28,7 +28,10 @@ Règle du service numérique : une carte déjà imprimée n'est jamais désactiv
 Pour une carte imprimée : modification brouillon, puis validation par l'administrateur, puis impression. La page publique prend les nouvelles informations seulement à ce moment.
 
 - Après la boîte d'impression, l'application demande « La carte est-elle bien sortie de l'imprimante ? ». Sans « Oui », rien ne change sur la page publique.
-- Le code QR et le numéro de carte ne changent pas : après l'impression, l'ancienne carte affiche les nouvelles informations et doit être récupérée.
+- **Chaque réimpression crée un nouveau code QR**, même sans modification (carte abîmée, par exemple). Le numéro de carte ne change pas.
+- La première impression d'une carte garde son code. Le verso ne porte pas de code : l'imprimer ne change rien.
+- Le nouveau code est imprimé au recto mais ne s'active qu'à la réponse « Oui ». À cet instant, l'ancien code affiche « Non valide ». La nouvelle carte est à remettre sans tarder.
+- `saisie` peut réimprimer : les règles n'acceptent le nouveau code qu'avec des informations approuvées par l'administrateur.
 - Une suspension, une perte ou une annulation s'appliquent immédiatement, même avec une modification en attente.
 
 ## Partie 2 : points mineurs
