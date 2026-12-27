@@ -22,6 +22,9 @@ import { vueCompte } from './views/compte.js';
 import { afficherVerificationPublique } from './views/verification.js';
 import { viderFeuilleImpression } from './card.js';
 
+// La même mention sur l'écran de connexion et sur tous les écrans de l'application.
+const SIGNATURE_PIED = 'Service numérique · Université de Kindu<br />Made by <a href="https://wa.me/243814479335" target="_blank" rel="noopener noreferrer">Chadrack Londe</a>';
+
 const root = document.querySelector('#app');
 
 const NAVIGATION = [
@@ -321,7 +324,7 @@ function afficherConnexion() {
             <p><strong>Mot de passe oublié :</strong> demandez un nouveau compte à l’administrateur.</p>
           </div>
         </div>
-        <p class="mention-legale">Service numérique · Université de Kindu<br />Made by <a href="https://wa.me/243814479335" target="_blank" rel="noopener noreferrer">Chadrack Londe</a></p>
+        <p class="mention-legale">${SIGNATURE_PIED}</p>
       </section>
     </main>`;
 
@@ -500,8 +503,7 @@ function afficherApplication() {
       </main>
 
       <footer class="pied">
-        <p>Université de Kindu · Service numérique</p>
-        <p>UNIKI — cartes de service</p>
+        <p>${SIGNATURE_PIED}</p>
       </footer>
 
       <nav class="navigation-mobile" aria-label="Navigation principale">

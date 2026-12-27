@@ -978,6 +978,8 @@ p {
   margin: 0;
 }
 
+.contenu-application ~ .pied { justify-content: center; text-align: center; }
+
 .navigation-mobile {
   display: none;
 }
