@@ -50,17 +50,16 @@ service cloud.firestore {
         || (ancien == 'perdue' && nouveau == 'annulee');
     }
 
-    // L'agent de saisie peut imprimer une carte validée (validee → imprimee)
-    // et remettre en « validée » une carte imprimée dont la fiche a été corrigée.
-    function transitionSaisie(ancien, nouveau) {
-      return (ancien == 'validee' && nouveau == 'imprimee')
-        || (ancien == 'imprimee' && nouveau == 'validee');
+    function transitionAutorisee(ancien, nouveau) {
+      return nouveau == ancien || (admin() && transitionAdmin(ancien, nouveau));
     }
 
-    function transitionAutorisee(ancien, nouveau) {
-      return nouveau == ancien
-        || (admin() && transitionAdmin(ancien, nouveau))
-        || (staff() && transitionSaisie(ancien, nouveau));
+    // Champs qu'une correction peut changer (miroir de CHAMPS_MODIFIABLES).
+    function champs() {
+      return ['nom', 'postnom', 'prenom', 'dateNaissance', 'adresse', 'fonction', 'grade',
+        'service', 'categorie', 'matricule', 'anneeEngagement', 'emailPro', 'consentementEmail',
+        'consentementPhoto', 'consentementDonnees', 'dateDelivrance', 'dateExpiration',
+        'anneeAcademique', 'photoUrl', 'photoChemin', 'photoOriginalChemin'];
     }
 
     // Remplacement d'une carte perdue : l'administrateur crée une nouvelle
@@ -72,35 +71,18 @@ service cloud.firestore {
         && nouveau.statut == 'validee'
         && nouveau.verificationId != ancien.verificationId
         && nouveau.numeroCarte != ancien.numeroCarte
-        && nouveau.diff(ancien).affectedKeys().hasOnly([
-          'verificationId', 'numeroCarte', 'statut',
-          'dateDelivrance', 'dateExpiration', 'anneeAcademique',
-          'modifiePar', 'modifieLe'
-        ]);
+        && nouveau.carteImprimee == false
+        && nouveau.diff(ancien).affectedKeys().hasOnly(champs().concat([
+          'verificationId', 'numeroCarte', 'statut', 'carteImprimee', 'modifiePar', 'modifieLe'
+        ]));
     }
 
     /* ------------------------------------------------------------------ */
     /* Fiches des agents (privé)                                           */
     /* ------------------------------------------------------------------ */
 
-    function ficheValide(d) {
-      return d.keys().hasOnly([
-          'nom', 'postnom', 'prenom', 'dateNaissance', 'adresse', 'fonction', 'grade',
-          'service', 'categorie', 'matricule', 'numeroCarte', 'anneeEngagement',
-          'emailPro', 'consentementEmail', 'consentementPhoto', 'consentementDonnees',
-          'dateDelivrance', 'dateExpiration', 'anneeAcademique', 'statut',
-          'verificationId', 'photoUrl', 'photoChemin', 'photoOriginalChemin',
-          'creePar', 'creeLe', 'modifiePar', 'modifieLe'
-        ])
-        && d.keys().hasAll([
-          'nom', 'postnom', 'prenom', 'dateNaissance', 'adresse', 'fonction', 'grade',
-          'service', 'categorie', 'matricule', 'numeroCarte', 'anneeEngagement',
-          'emailPro', 'consentementEmail', 'consentementPhoto', 'consentementDonnees',
-          'dateDelivrance', 'dateExpiration', 'anneeAcademique', 'statut',
-          'verificationId', 'photoUrl', 'photoChemin', 'photoOriginalChemin',
-          'creePar', 'creeLe', 'modifiePar', 'modifieLe'
-        ])
-        && estTexte(d.nom, 2, 60)
+    function champsValides(d) {
+      return estTexte(d.nom, 2, 60)
         && d.postnom is string && d.postnom.size() <= 60
         && estTexte(d.prenom, 2, 60)
         && estDate(d.dateNaissance)
@@ -110,7 +92,6 @@ service cloud.firestore {
         && estTexte(d['service'], 2, 100)
         && estCategorie(d.categorie)
         && estTexte(d.matricule, 2, 30)
-        && estTexte(d.numeroCarte, 5, 40)
         && d.anneeEngagement is int && d.anneeEngagement >= 1950 && d.anneeEngagement <= 2100
         && d.emailPro is string && d.emailPro.size() <= 120
         && (d.emailPro == '' ? true : estEmail(d.emailPro))
@@ -121,15 +102,80 @@ service cloud.firestore {
         && estDate(d.dateDelivrance)
         && estDate(d.dateExpiration)
         && estTexte(d.anneeAcademique, 7, 9)
-        && estStatut(d.statut)
-        && estTexte(d.verificationId, 16, 40)
         && estTexte(d.photoUrl, 10, 1000)
         && estTexte(d.photoChemin, 5, 300)
-        && estTexte(d.photoOriginalChemin, 5, 300)
+        && estTexte(d.photoOriginalChemin, 5, 300);
+    }
+
+    function ficheValide(d) {
+      let cles = champs().concat(['numeroCarte', 'statut', 'verificationId', 'carteImprimee',
+        'creePar', 'creeLe', 'modifiePar', 'modifieLe']);
+      return d.keys().hasOnly(cles)
+        && d.keys().hasAll(cles)
+        && champsValides(d)
+        && estTexte(d.numeroCarte, 5, 40)
+        && estStatut(d.statut)
+        && estTexte(d.verificationId, 16, 40)
+        && d.carteImprimee is bool
         && estTexte(d.creePar, 1, 80)
         && d.creeLe is timestamp
         && estTexte(d.modifiePar, 1, 80)
         && d.modifieLe is timestamp;
+    }
+
+    function pagePublique(code) {
+      return /databases/$(database)/documents/verifications/$(code);
+    }
+
+    function cheminModification(id) {
+      return /databases/$(database)/documents/modifications/$(id);
+    }
+
+    function memeCode(ancien, nouveau) {
+      return nouveau.verificationId == ancien.verificationId
+        && nouveau.numeroCarte == ancien.numeroCarte;
+    }
+
+    // Un nouveau code n'a jamais servi, sa page existe et l'ancienne est annulée.
+    function codeRenouvele(id, ancien, nouveau) {
+      return nouveau.verificationId == ancien.verificationId
+        || (!exists(pagePublique(nouveau.verificationId))
+          && getAfter(pagePublique(nouveau.verificationId)).data.agentId == id
+          && getAfter(pagePublique(ancien.verificationId)).data.statut == 'annulee');
+    }
+
+    // Saisie : carte jamais imprimée, à revalider par l'administrateur.
+    function correction(ancien, nouveau) {
+      return !admin() && ancien.carteImprimee == false && nouveau.carteImprimee == false
+        && memeCode(ancien, nouveau)
+        && ancien.statut in ['brouillon', 'validee']
+        && nouveau.statut == 'brouillon';
+    }
+
+    function premiereImpression(ancien, nouveau) {
+      return memeCode(ancien, nouveau)
+        && ancien.statut == 'validee' && nouveau.statut == 'imprimee'
+        && ancien.carteImprimee == false && nouveau.carteImprimee == true
+        && nouveau.diff(ancien).affectedKeys().hasOnly(
+          ['statut', 'carteImprimee', 'modifiePar', 'modifieLe']);
+    }
+
+    // La modification approuvée est appliquée telle quelle puis supprimée.
+    function modificationAppliquee(id, nouveau) {
+      return get(cheminModification(id)).data.approuvee == true
+        && !existsAfter(cheminModification(id))
+        && !nouveau.diff(get(cheminModification(id)).data).affectedKeys().hasAny(champs());
+    }
+
+    function reimpression(id, ancien, nouveau) {
+      return ancien.carteImprimee == true && nouveau.carteImprimee == true
+        && ancien.statut in ['validee', 'imprimee'] && nouveau.statut == 'imprimee'
+        && nouveau.verificationId != ancien.verificationId
+        && nouveau.numeroCarte == ancien.numeroCarte
+        && nouveau.diff(ancien).affectedKeys().hasOnly(
+          champs().concat(['verificationId', 'statut', 'modifiePar', 'modifieLe']))
+        && (!nouveau.diff(ancien).affectedKeys().hasAny(champs())
+          || modificationAppliquee(id, nouveau));
     }
 
     match /agents/{id} {
@@ -137,6 +183,7 @@ service cloud.firestore {
       allow create: if staff()
         && ficheValide(request.resource.data)
         && request.resource.data.statut == 'brouillon'
+        && request.resource.data.carteImprimee == false
         && request.resource.data.creePar == request.auth.uid
         && request.resource.data.creeLe == request.time
         && request.resource.data.modifiePar == request.auth.uid
@@ -147,16 +194,47 @@ service cloud.firestore {
         && request.resource.data.creeLe == resource.data.creeLe
         && request.resource.data.modifiePar == request.auth.uid
         && request.resource.data.modifieLe == request.time
+        && codeRenouvele(id, resource.data, request.resource.data)
         && (
-          (
-            request.resource.data.verificationId == resource.data.verificationId
-            && request.resource.data.numeroCarte == resource.data.numeroCarte
-            && (resource.data.statut in ['brouillon', 'validee', 'imprimee'] || admin())
-            && transitionAutorisee(resource.data.statut, request.resource.data.statut)
-          )
+          (admin() && memeCode(resource.data, request.resource.data)
+            && transitionAutorisee(resource.data.statut, request.resource.data.statut))
           || remplacementCarte(resource.data, request.resource.data)
+          || correction(resource.data, request.resource.data)
+          || premiereImpression(resource.data, request.resource.data)
+          || reimpression(id, resource.data, request.resource.data)
         );
       allow delete: if false;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Corrections en attente d'une carte déjà imprimée                    */
+    /* ------------------------------------------------------------------ */
+
+    function modificationValide(id, d) {
+      let cles = champs().concat(['approuvee', 'modifiePar', 'modifieLe']);
+      return d.keys().hasOnly(cles)
+        && d.keys().hasAll(cles)
+        && champsValides(d)
+        && d.approuvee is bool
+        && (admin() || (d.approuvee == false
+          && getAfter(/databases/$(database)/documents/agents/$(id)).data.statut
+            in ['brouillon', 'validee', 'imprimee']))
+        && getAfter(/databases/$(database)/documents/agents/$(id)).data.carteImprimee == true
+        && d.modifiePar == request.auth.uid
+        && d.modifieLe == request.time;
+    }
+
+    function modificationConsommee(id) {
+      let agent = /databases/$(database)/documents/agents/$(id);
+      return resource.data.approuvee == true
+        && getAfter(agent).data.verificationId != get(agent).data.verificationId
+        && !getAfter(agent).data.diff(resource.data).affectedKeys().hasAny(champs());
+    }
+
+    match /modifications/{id} {
+      allow read: if staff();
+      allow create, update: if staff() && modificationValide(id, request.resource.data);
+      allow delete: if admin() || (staff() && modificationConsommee(id));
     }
 
     /* ------------------------------------------------------------------ */
@@ -188,13 +266,14 @@ service cloud.firestore {
       return d.keys().hasOnly([
           'verificationId', 'photoUrl', 'nom', 'matricule', 'fonction', 'grade',
           'service', 'categorie', 'numeroCarte', 'anneeAcademique', 'anneeEngagement',
-          'emailPro', 'dateDelivrance', 'dateExpiration', 'statut', 'nomRecteur'
+          'emailPro', 'dateDelivrance', 'dateExpiration', 'statut', 'nomRecteur', 'agentId'
         ])
         && d.keys().hasAll([
           'verificationId', 'photoUrl', 'nom', 'matricule', 'fonction', 'grade',
           'service', 'categorie', 'numeroCarte', 'anneeAcademique', 'anneeEngagement',
-          'emailPro', 'dateDelivrance', 'dateExpiration', 'statut', 'nomRecteur'
+          'emailPro', 'dateDelivrance', 'dateExpiration', 'statut', 'nomRecteur', 'agentId'
         ])
+        && estTexte(d.agentId, 1, 60)
         && estTexte(d.verificationId, 16, 40)
         && d.photoUrl is string && d.photoUrl.size() <= 1000
         && estTexte(d.nom, 2, 180)
@@ -214,6 +293,39 @@ service cloud.firestore {
         && d.nomRecteur is string && d.nomRecteur.size() <= 120;
     }
 
+    // La page publique est le reflet de la fiche de l'agent.
+    function reflet(d) {
+      let a = getAfter(/databases/$(database)/documents/agents/$(d.agentId)).data;
+      return a.verificationId == d.verificationId
+        && d.nom == a.nom + (a.postnom == '' ? '' : ' ' + a.postnom) + ' ' + a.prenom
+        && d.matricule == a.matricule
+        && d.fonction == a.fonction
+        && d.grade == a.grade
+        && d['service'] == a['service']
+        && d.categorie == a.categorie
+        && d.numeroCarte == a.numeroCarte
+        && d.anneeAcademique == a.anneeAcademique
+        && d.anneeEngagement == a.anneeEngagement
+        && d.emailPro == (a.consentementEmail ? a.emailPro : '')
+        && d.dateDelivrance == a.dateDelivrance
+        && d.dateExpiration == a.dateExpiration
+        && d.photoUrl == a.photoUrl
+        && d.statut == a.statut;
+    }
+
+    function recteurEnVigueur() {
+      let reglages = /databases/$(database)/documents/reglages/general;
+      return exists(reglages) ? get(reglages).data.nomRecteur : '';
+    }
+
+    // Ancien code : seul son statut passe à « annulée », la fiche désignant un autre code.
+    function retrait(id) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statut'])
+        && request.resource.data.statut == 'annulee'
+        && getAfter(/databases/$(database)/documents/agents/$(resource.data.agentId))
+          .data.verificationId != id;
+    }
+
     match /verifications/{id} {
       // Lecture d'une seule fiche par son identifiant aléatoire, sans liste.
       allow get: if true;
@@ -221,13 +333,16 @@ service cloud.firestore {
       allow create: if staff()
         && verificationValide(request.resource.data)
         && request.resource.data.verificationId == id
-        && (request.resource.data.statut == 'brouillon'
-          || (admin() && request.resource.data.statut == 'validee'));
+        && reflet(request.resource.data)
+        && request.resource.data.nomRecteur == recteurEnVigueur();
       allow update: if staff()
         && verificationValide(request.resource.data)
         && request.resource.data.verificationId == id
-        && (resource.data.statut in ['brouillon', 'validee', 'imprimee'] || admin())
-        && transitionAutorisee(resource.data.statut, request.resource.data.statut);
+        && request.resource.data.agentId == resource.data.agentId
+        && (retrait(id)
+          || (reflet(request.resource.data)
+            && (request.resource.data.nomRecteur == resource.data.nomRecteur
+              || request.resource.data.nomRecteur == recteurEnVigueur())));
       allow delete: if false;
     }
 
