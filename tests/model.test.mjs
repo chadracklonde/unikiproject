@@ -14,6 +14,7 @@ import {
   dateIsoValide,
   etatPublic,
   differences,
+  REGLAGES_DEFAUT,
   fusionner,
   fichePublique,
   formatDateCourte,
@@ -338,4 +339,8 @@ test('fiche publique : identifiant de la fiche, sans donnée privée', () => {
   assert.equal(publique.agentId, 'agent-1');
   assert.equal('adresse' in publique, false);
   assert.equal('dateNaissance' in publique, false);
+});
+
+test('adresse du code QR par défaut : le site de l’Université sur Firebase', () => {
+  assert.equal(REGLAGES_DEFAUT.adresseVerification, 'https://agentsuniki.web.app');
 });

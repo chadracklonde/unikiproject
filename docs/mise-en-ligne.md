@@ -2,7 +2,7 @@
 
 Guide pour le service numérique. **Rien n'est encore en ligne.** Ne déployez qu'après accord explicite de l'Université.
 
-Dans les commandes, remplacez `ID_PROJET` par l'identifiant du projet Firebase.
+Identifiant du projet Firebase choisi : **`agentsuniki`** (adresse `https://agentsuniki.web.app`). S'il n'est pas disponible à la création, prévenez avant de continuer : l'adresse est aussi dans l'application.
 
 ## Avant de commencer
 
@@ -11,10 +11,11 @@ Dans les commandes, remplacez `ID_PROJET` par l'identifiant du projet Firebase.
 - [ ] Année académique sur la carte : oui ou non.
 - [ ] Une personne responsable du projet et une remplaçante, avec un compte Google de l'Université.
 - [ ] Une carte bancaire pour le forfait Blaze.
+- [ ] Java 25 ou plus sur l'ordinateur qui déploie (pour les essais des règles).
 
 ## 1. Créer le projet
 
-1. Dans la [console Firebase](https://console.firebase.google.com/), créez le projet. L'identifiant ne peut plus changer ; l'adresse par défaut sera `https://ID_PROJET.web.app`.
+1. Dans la [console Firebase](https://console.firebase.google.com/), créez le projet avec l'identifiant `agentsuniki` (vérifiez-le sous le nom du projet avant de valider : il ne peut plus changer).
 2. Passez au forfait **Blaze** (paiement à l'usage). Il est obligatoire pour le stockage des photos ; un quota gratuit reste inclus.
 3. Créez une **alerte de budget** (la console la propose au passage en Blaze), par exemple 5 USD par mois. Une alerte prévient par e-mail mais **n'arrête pas** la facturation ([documentation](https://firebase.google.com/docs/projects/billing/avoid-surprise-bills)).
 
@@ -23,7 +24,7 @@ Dans les commandes, remplacez `ID_PROJET` par l'identifiant du projet Firebase.
 1. **Authentication** : activez la méthode « Adresse e-mail et mot de passe ».
 2. Dans **Authentication > Paramètres > Actions de l'utilisateur**, décochez **Autoriser la création (inscription)** et la suppression de compte. Vérifiez : sans cela, n'importe qui pourrait créer un compte (il n'aurait aucun rôle, mais il ne doit pas exister).
 3. **Firestore** : créez la base `(default)` en mode production. Choisissez la région avec soin, elle est **définitive** (par exemple en Europe ou en Afrique du Sud).
-4. **Storage** : créez le bucket par défaut (`ID_PROJET.firebasestorage.app`). Le quota gratuit de Storage ne s'applique qu'à certaines régions des États-Unis ([tarifs](https://firebase.google.com/pricing)).
+4. **Storage** : créez le bucket par défaut (`agentsuniki.firebasestorage.app`). Le quota gratuit de Storage ne s'applique qu'à certaines régions des États-Unis ([tarifs](https://firebase.google.com/pricing)).
 5. Dans les paramètres du projet, ajoutez une **application web** et notez sa configuration.
 
 ## 3. Configurer l'application
@@ -33,9 +34,9 @@ Dans le dossier du projet, créez `.env.production.local` (ignoré par Git) à p
 ```
 VITE_USE_EMULATORS=false
 VITE_FIREBASE_API_KEY=…
-VITE_FIREBASE_AUTH_DOMAIN=ID_PROJET.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=ID_PROJET
-VITE_FIREBASE_STORAGE_BUCKET=ID_PROJET.firebasestorage.app
+VITE_FIREBASE_AUTH_DOMAIN=agentsuniki.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=agentsuniki
+VITE_FIREBASE_STORAGE_BUCKET=agentsuniki.firebasestorage.app
 VITE_FIREBASE_APP_ID=…
 ```
 
@@ -64,13 +65,13 @@ npx firebase login
 Les règles de sécurité d'abord :
 
 ```bash
-npx firebase deploy --only firestore:rules,storage --project ID_PROJET
+npx firebase deploy --only firestore:rules,storage --project agentsuniki
 ```
 
 Puis l'application :
 
 ```bash
-npx firebase deploy --only hosting --project ID_PROJET
+npx firebase deploy --only hosting --project agentsuniki
 ```
 
 ## 6. Créer le premier administrateur
@@ -92,13 +93,13 @@ Ne partagez pas un compte entre plusieurs personnes : le journal indique qui a a
 Programmez une sauvegarde quotidienne de la base, conservée 14 semaines au maximum ([documentation](https://firebase.google.com/docs/firestore/backups)) :
 
 ```bash
-npx firebase firestore:backups:schedules:create --database '(default)' --recurrence DAILY --retention 14w --project ID_PROJET
+npx firebase firestore:backups:schedules:create --database '(default)' --recurrence DAILY --retention 14w --project agentsuniki
 ```
 
 Cette sauvegarde ne contient **pas les photos**. Copiez aussi le stockage régulièrement (avec l'outil `gcloud`, vers un disque sûr de l'Université) :
 
 ```bash
-gcloud storage rsync --recursive gs://ID_PROJET.firebasestorage.app /chemin/vers/sauvegarde
+gcloud storage rsync --recursive gs://agentsuniki.firebasestorage.app /chemin/vers/sauvegarde
 ```
 
 Essayez une restauration une fois, avant d'en avoir besoin.
@@ -120,4 +121,4 @@ Essayez une restauration une fois, avant d'en avoir besoin.
 
 - Informez les agents de ce qui est public au scan (voir le [manuel](manuel-service-numerique.md)).
 - Ne gardez pas de fiches ou de photos sur des ordinateurs personnels.
-- Retirez le rôle ou désactivez le compte d'une personne qui quitte le service.
+- Désactivez le compte d'une personne qui quitte le service.

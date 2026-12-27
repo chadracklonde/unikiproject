@@ -107,7 +107,7 @@ function gabarit(reglages) {
           </div>
           <div class="champ">
             <label for="adresseVerification">Adresse de base du code QR <span class="requis" aria-hidden="true">*</span></label>
-            <input id="adresseVerification" name="adresseVerification" type="url" inputmode="url" required autocomplete="off" value="${escapeHtml(valeur.adresseVerification)}" placeholder="https://unikicartes.web.app" aria-describedby="adresseVerification-aide adresseVerification-erreur" />
+            <input id="adresseVerification" name="adresseVerification" type="url" inputmode="url" required autocomplete="off" value="${escapeHtml(valeur.adresseVerification)}" placeholder="https://agentsuniki.web.app" aria-describedby="adresseVerification-aide adresseVerification-erreur" />
             <p id="adresseVerification-aide" class="aide">Chaque code QR contient cette adresse suivie de <code>/v/</code> et de l’identifiant aléatoire de la carte : <span id="apercu-qr" class="apercu-qr"></span></p>
             <p id="adresseVerification-erreur" class="message-erreur" role="alert" hidden></p>
           </div>
