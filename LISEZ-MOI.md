@@ -30,11 +30,19 @@ La durée de validité réglée par l’administrateur s’applique aux nouvelle
 
 ### Carte, code QR et impression
 
-- **Modèle « Officiel »** : recto avec bandeau bleu et filet jaune, logo, mentions de la République et du ministère, photo, numéro de carte, nom, date de naissance, fonction, grade, matricule, adresse, code QR et espace de signature « Le Recteur », année académique ; verso identique pour toutes les cartes (logo, devise « Travail, Qualité, Excellence », message aux autorités). L’espace de signature du Recteur reste vide en attendant la signature ou le sceau validé.
+- **Modèle « Officiel »** : recto avec bandeau bleu et filet jaune, logo, mentions de la République et du ministère, photo, numéro de carte, nom, date de naissance, fonction, grade, matricule, adresse, code QR et espace de signature « Le Recteur », année académique ; verso identique pour toutes les cartes (logo, devise « Travail, Qualité, Excellence », message aux autorités). La signature et le sceau du Recteur s’ajoutent sous le code QR dès qu’ils sont importés (voir ci-dessous).
 - **Code QR** : contient uniquement l’adresse `https://unikicartes.web.app/v/<verificationId>` (base modifiable dans les réglages). L’identifiant ne change jamais pour une même carte.
 - **Page carte** (`/agents/<id>/carte`, accessible depuis la fiche agent) : aperçu recto/verso, informations, impression du recto puis du verso avec consigne pour retourner la carte, historique des impressions et, pour l’administrateur, gestion du statut avec confirmation.
 - **Impression** : depuis l’ordinateur relié à l’imprimante **Evolis Primacy** (pilote et logiciels de l’imprimante), format CR80 85,6 × 54 mm, marges « aucune », échelle 100 %, graphiques d’arrière-plan activés. Le navigateur ouvre la boîte d’impression ; l’application ne pilote pas l’imprimante directement. Chaque impression (recto, verso, réimpression) est enregistrée dans `agents/{id}/impressions` (qui, quand, quelle face) et dans le journal.
 - **Page de test** (`/test-impression`, accessible au personnel) : carte fictive portant la mention **SPÉCIMEN** sur ses deux faces, sans aucune donnée réelle et sans écriture dans la base. La mention SPÉCIMEN apparaît aussi sur les cartes en mode émulateur ; en production réelle, les cartes des agents ne la portent jamais, seule la page de test l’affiche.
+
+#### Signature et sceau du Recteur
+
+L’administrateur les importe dans **Réglages**, bloc « Signature et sceau », après **accord écrit du Recteur** : « Deux images » (signature et sceau, superposés sur la carte) ou « Une seule image » (feuille signée et cachetée). Signez ou cachetez une feuille blanche bien éclairée, puis scannez-la ou photographiez-la (PNG ou JPEG) : le fond clair est effacé et les marges sont rognées. Un fond foncé est refusé.
+
+- La carte imprime la signature et le nom du Recteur en vigueur au moment de l’impression ; à l’impression du recto, la page de vérification reprend ce nom.
+- Les images sont gardées dans le document privé `signature/recteur`. Les comptes `admin` et `saisie` peuvent les lire, puisqu’ils impriment les cartes.
+- Ne déposez jamais les vraies images dans Git. La page de test utilise de fausses images SPÉCIMEN.
 
 Pour imprimer : ouvrez la fiche d’un agent validé, cliquez sur **Carte et impression**, puis **Imprimer le recto**. Retirez la carte, retournez-la, replacez-la dans le bac, puis cliquez sur **Imprimer le verso**. En cas de doute sur le format, commencez par la page **Test d’impression**.
 
