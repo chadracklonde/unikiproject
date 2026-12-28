@@ -398,9 +398,19 @@ service cloud.firestore {
         && d.modifieLe == request.time;
     }
 
+    // Un agent de saisie ajoute des services, sans en retirer ni toucher au reste.
+    function ajoutDeServices(d, ancien) {
+      return d.diff(ancien).affectedKeys().hasOnly(['services', 'modifiePar', 'modifieLe'])
+        && d.services is list && d.services.size() <= 300
+        && d.services.hasAll(ancien.get('services', []))
+        && d.modifiePar == request.auth.uid
+        && d.modifieLe == request.time;
+    }
+
     match /reglages/general {
       allow read: if staff();
       allow create, update: if admin() && reglagesValides(request.resource.data);
+      allow update: if staff() && ajoutDeServices(request.resource.data, resource.data);
       allow delete: if false;
     }
 
@@ -474,8 +484,9 @@ service cloud.firestore {
         && d.date == request.time
         && d.get('detail', '') is string && d.get('detail', '').size() <= 120
         && (d.agentId == null
-          ? admin() && d.action in ['modification_reglages', 'modification_signature',
-              'gestion_utilisateur', 'export_liste']
+          ? (staff() && d.action == 'ajout_service')
+            || (admin() && d.action in ['modification_reglages', 'modification_signature',
+              'gestion_utilisateur', 'export_liste'])
           : actionSurFiche(d) && estTexte(d.agentId, 1, 60)
             && existsAfter(/databases/$(database)/documents/agents/$(d.agentId)));
     }

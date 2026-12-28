@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { arrayUnion, collection, doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { REGLAGES_DEFAUT } from '../model.js';
 
@@ -36,7 +36,9 @@ export async function chargerReglages() {
       ? data.dureeValidite
       : REGLAGES_DEFAUT.dureeValidite,
     sansExpiration: data.sansExpiration === true,
-    services: Array.isArray(data.services) ? data.services.filter((s) => typeof s === 'string') : [],
+    services: Array.isArray(data.services)
+      ? data.services.filter((s) => typeof s === 'string').sort((a, b) => a.localeCompare(b, 'fr'))
+      : [],
     afficherAnnee:
       typeof data.afficherAnnee === 'boolean' ? data.afficherAnnee : REGLAGES_DEFAUT.afficherAnnee,
     nomRecteur: typeof data.nomRecteur === 'string' ? data.nomRecteur : REGLAGES_DEFAUT.nomRecteur,
@@ -67,6 +69,23 @@ export async function enregistrerReglages(valeurs, uid) {
     action: 'modification_reglages',
     agentId: null,
     date: serverTimestamp(),
+  });
+  await lot.commit();
+}
+
+export async function ajouterService(nom, uid) {
+  const lot = writeBatch(db);
+  lot.update(refReglages(), {
+    services: arrayUnion(nom),
+    modifiePar: uid,
+    modifieLe: serverTimestamp(),
+  });
+  lot.set(doc(collection(db, 'journal')), {
+    acteur: uid,
+    action: 'ajout_service',
+    agentId: null,
+    date: serverTimestamp(),
+    detail: nom,
   });
   await lot.commit();
 }

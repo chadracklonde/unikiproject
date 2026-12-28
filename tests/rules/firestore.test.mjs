@@ -834,3 +834,15 @@ test('journal : l’export de la liste est noté par l’administrateur seulemen
   await assertSucceeds(setDoc(doc(admin(), 'journal/e1'), entree('admin1')));
   await assertFails(setDoc(doc(saisie(), 'journal/e2'), entree('saisie1')));
 });
+
+test('réglages : la saisie ajoute des services, sans rien retirer ni changer d’autre', async () => {
+  const bon = { dureeValidite: 12, afficherAnnee: true, nomRecteur: '', adresses: '', siteWeb: 'https://univ-kindu.ac.cd', adresseVerification: 'https://unikiagents.web.app' };
+  await assertSucceeds(setDoc(doc(admin(), 'reglages/general'), { ...bon, services: ['Scolarité'], modifiePar: 'admin1', modifieLe: serverTimestamp() }));
+  const ref = doc(saisie(), 'reglages/general');
+  const trace = { modifiePar: 'saisie1', modifieLe: serverTimestamp() };
+  await assertSucceeds(updateDoc(ref, { services: ['Scolarité', 'Bibliothèque'], ...trace }));
+  await assertFails(updateDoc(ref, { services: ['Bibliothèque'], ...trace }));
+  await assertFails(updateDoc(ref, { services: ['Scolarité', 'Bibliothèque'], nomRecteur: 'Autre', ...trace }));
+  await assertFails(updateDoc(ref, { services: ['Scolarité', 'Bibliothèque', 'X'], modifiePar: 'admin1', modifieLe: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(saisie(), 'journal/s1'), { acteur: 'saisie1', action: 'ajout_service', agentId: null, date: serverTimestamp(), detail: 'Bibliothèque' }));
+});

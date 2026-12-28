@@ -18,6 +18,7 @@ const ACTIONS = {
   abandon_modification: 'Abandon d’une modification',
   gestion_utilisateur: 'Gestion d’un utilisateur',
   export_liste: 'Export de la liste des agents',
+  ajout_service: 'Ajout d’un service',
 };
 
 export function libelleAction(code) {

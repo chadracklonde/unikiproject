@@ -16,6 +16,7 @@ import { vueFormulaireAgent } from './views/agent-form.js';
 import { vueCarte } from './views/carte.js';
 import { vueTestImpression } from './views/test-impression.js';
 import { vueReglages } from './views/reglages.js';
+import { vueServices } from './views/services.js';
 import { vueJournal } from './views/journal.js';
 import { vueUtilisateurs } from './views/utilisateurs.js';
 import { vueCompte } from './views/compte.js';
@@ -29,7 +30,7 @@ const NAVIGATION = [
   { path: '/agents', label: 'Agents', icone: 'agents', roles: ['admin', 'saisie'] },
   { path: '/utilisateurs', label: 'Utilisateurs', icone: 'agents', roles: ['admin'] },
   { path: '/journal', label: 'Journal', icone: 'journal', roles: ['admin'] },
-  { path: '/reglages', label: 'Réglages', icone: 'reglages', roles: ['admin'] }
+  { path: '/reglages', label: 'Réglages', icone: 'reglages', roles: ['admin', 'saisie'] }
 ];
 
 let authState = getAuthState();
@@ -551,8 +552,8 @@ function resoudrePage(role, nomUtilisateur) {
     return vueJournal();
   }
   if (currentPath === '/reglages') {
-    if (role !== 'admin') return pageAccesRefuse();
-    return vueReglages();
+    if (role === 'admin') return vueReglages();
+    return role === 'saisie' ? vueServices() : pageAccesRefuse();
   }
   return pageIntrouvable();
 }
@@ -585,9 +586,14 @@ function pageAccueil(role, nomUtilisateur) {
           href: '/reglages',
           icone: 'reglages',
           titre: 'Réglages',
-          texte: 'Durée de validité, année académique, Recteur, adresses et coordonnées.'
+          texte: 'Durée de validité, année académique, services, Recteur, adresses et coordonnées.'
         }
-      : null,
+      : {
+          href: '/reglages',
+          icone: 'reglages',
+          titre: 'Services',
+          texte: 'Ajouter les services proposés dans la fiche d’un agent.'
+        },
     estAdmin
       ? {
           href: '/journal',

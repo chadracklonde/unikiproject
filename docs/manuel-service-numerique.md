@@ -77,10 +77,10 @@ Dans **Réglages**, l'administrateur peut cocher **Pas de date d'expiration**. L
 
 ## Services
 
-Dans **Réglages**, l'administrateur saisit les services, un par ligne. La fiche d'un agent les propose dans une liste déroulante. Le choix « Autre (saisir) » permet d'écrire un service absent de la liste. Modifier la liste ne change pas les fiches déjà enregistrées.
+Dans **Réglages**, l'administrateur saisit les services, un par ligne. Un agent de saisie peut y ajouter un service, sans en retirer ni en renommer. La fiche d'un agent les propose dans une liste déroulante. Le choix « Autre (saisir) » permet d'écrire un service absent de la liste. Modifier la liste ne change pas les fiches déjà enregistrées.
 
 ## Exporter la liste des agents
 
-Dans **Agents**, l'administrateur dispose des boutons **Excel** et **PDF**. L'export reprend les fiches affichées : filtrez d'abord par service, statut ou catégorie si besoin. Pour le PDF, choisissez « Enregistrer en PDF » dans la fenêtre d'impression.
+Dans **Agents**, l'administrateur dispose des boutons **Excel** et **PDF**. L'export reprend les fiches affichées avec toutes leurs données saisies, date de naissance et adresse comprises (ni la photo ni les codes internes). Filtrez d'abord par service, statut ou catégorie si besoin. Pour le PDF, choisissez « Enregistrer en PDF » dans la fenêtre d'impression.
 
 Le fichier contient des données d'agents : gardez-le en lieu sûr et ne le partagez qu'avec les personnes autorisées. Chaque export est inscrit au journal.

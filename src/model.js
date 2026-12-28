@@ -492,6 +492,16 @@ function listeServices(brut = []) {
   return [...uniques.values()].sort((a, b) => a.localeCompare(b, 'fr'));
 }
 
+// Ajout d'un service à la liste (agents de saisie et administrateurs).
+export function ajoutService(brut, existants = []) {
+  const nom = nettoyer(brut);
+  let erreur = '';
+  if (nom.length < 2 || nom.length > 100) erreur = 'Indiquez un nom de 2 à 100 caractères.';
+  else if (existants.some((s) => s.toLowerCase() === nom.toLowerCase())) erreur = 'Ce service est déjà dans la liste.';
+  else if (existants.length >= 300) erreur = 'La liste contient déjà 300 services.';
+  return { nom, erreur };
+}
+
 export function validerReglages(brut = {}) {
   const erreurs = {};
   const valeurs = {

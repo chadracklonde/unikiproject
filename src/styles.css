@@ -3007,3 +3007,4 @@ a.compte-nom { color: inherit; }
 .actions-entete { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .champ input[hidden] { display: none; }
 #service-liste + #service { margin-top: 8px; }
+#formulaire-service + .bloc-formulaire { margin-top: 16px; }
