@@ -1,11 +1,11 @@
-// Accueil sans connexion : retrouver une fiche avec le matricule et le nom.
-import { chercherFiche } from '../data/recherche.js';
-import { SIGNATURE_PIED, icon } from '../ui.js';
+// Accueil sans connexion : présentation et recherche par matricule ou nom complet.
+import { chercherFiches } from '../data/recherche.js';
+import { SIGNATURE_PIED, escapeHtml, icon } from '../ui.js';
 
 export function afficherAccueilPublic(racine, naviguer) {
   document.title = 'Vérification des cartes de service — Université de Kindu';
   racine.innerHTML = `
-    <div class="page-publique">
+    <div class="page-publique page-accueil">
       <header class="entete-publique">
         <img src="/logo-uniki.png" alt="" width="44" height="52" />
         <div>
@@ -15,22 +15,38 @@ export function afficherAccueilPublic(racine, naviguer) {
         <a class="bouton bouton-secondaire lien-connexion" href="/connexion" data-link>Connexion</a>
       </header>
       <main id="contenu" class="contenu-public">
-        <section class="panneau">
+        <div class="accueil-presentation">
           <h1 id="titre-page">Vérifier un agent de l’Université de Kindu</h1>
-          <p>Plateforme officielle des cartes de service. Saisissez le matricule et le nom inscrits sur la carte, ou scannez son code QR.</p>
+          <p>Cette plateforme est celle des cartes de service de l’Université de Kindu. Chaque carte porte un code QR. Elle permet à un service, à une autorité ou à un partenaire de savoir si la personne qui la présente est bien un agent de l’Université et si sa carte est valide.</p>
+        </div>
+        <section class="panneau" aria-labelledby="titre-chercher">
+          <h2 id="titre-chercher">Rechercher une carte</h2>
+          <p>Saisissez le nom complet ou le matricule tels qu’ils figurent sur la carte.</p>
           <form id="formulaire-recherche" novalidate>
             <div class="champ">
-              <label for="recherche-matricule">Matricule</label>
-              <input id="recherche-matricule" type="text" autocomplete="off" autocapitalize="characters" maxlength="30" />
-            </div>
-            <div class="champ">
-              <label for="recherche-nom">Nom</label>
-              <input id="recherche-nom" type="text" autocomplete="off" maxlength="60" aria-describedby="recherche-aide" />
-              <p id="recherche-aide" class="aide">Le nom seul, sans postnom ni prénom.</p>
+              <label for="recherche-terme">Nom complet ou matricule</label>
+              <input id="recherche-terme" type="text" autocomplete="off" maxlength="120" />
             </div>
             <p id="recherche-message" class="alerte alerte-erreur" role="alert" hidden></p>
-            <button type="submit" class="bouton bouton-principal bouton-large">${icon('search')} Rechercher</button>
+            <button type="submit" class="bouton bouton-principal bouton-large">${icon('search')} Vérifier</button>
           </form>
+          <div id="recherche-resultats" aria-live="polite"></div>
+        </section>
+        <h2 class="accueil-intertitre">Comment vérifier une carte</h2>
+        <div class="accueil-moyens">
+          <section class="panneau">
+            <h3>Avec le code QR</h3>
+            <p>Scannez le code imprimé sur la carte avec l’appareil photo d’un téléphone. La fiche s’ouvre sans compte ni application à installer.</p>
+          </section>
+          <section class="panneau">
+            <h3>Sans la carte en main</h3>
+            <p>Saisissez ci-dessus le nom complet de l’agent, ou son matricule. La recherche ne propose aucune liste.</p>
+          </section>
+        </div>
+        <section class="panneau">
+          <h2>Ce que montre une fiche</h2>
+          <p>La photo, le nom, le matricule, la fonction, le grade, le service, le numéro de la carte et son état, ainsi que l’e-mail professionnel si l’agent l’a accepté. L’adresse et la date de naissance ne sont jamais publiées.</p>
+          <p>Une carte remplacée ou retirée n’est plus valide. En cas de doute, adressez-vous au service numérique de l’Université.</p>
         </section>
       </main>
       <footer class="pied pied-public">
@@ -46,18 +62,25 @@ export function afficherAccueilPublic(racine, naviguer) {
     message.hidden = !texte;
   };
 
+  const resultats = racine.querySelector('#recherche-resultats');
   formulaire.addEventListener('submit', async (evenement) => {
     evenement.preventDefault();
-    const matricule = formulaire.querySelector('#recherche-matricule').value.trim();
-    const nom = formulaire.querySelector('#recherche-nom').value.trim();
-    if (!matricule || !nom) return dire('Saisissez le matricule et le nom.');
+    const terme = formulaire.querySelector('#recherche-terme').value.trim();
+    resultats.innerHTML = '';
+    if (!terme) return dire('Saisissez un nom complet ou un matricule.');
     dire('');
     bouton.disabled = true;
     try {
-      const code = await chercherFiche(matricule, nom);
+      const fiches = await chercherFiches(terme);
       if (!formulaire.isConnected) return;
-      if (code) return naviguer(`/v/${code}`);
-      dire('Aucune carte ne correspond à ce matricule et à ce nom.');
+      if (fiches.length === 1) return naviguer(`/v/${fiches[0].code}`);
+      if (fiches.length) {
+        resultats.innerHTML = `<p>Plusieurs cartes correspondent :</p><ul class="liste-resultats">${fiches
+          .map((f) => `<li><a href="/v/${encodeURIComponent(f.code)}" data-link>${escapeHtml([f.nom, f.matricule, f.service].filter(Boolean).join(' · '))}</a></li>`)
+          .join('')}</ul>`;
+      } else {
+        dire('Aucune carte ne correspond.');
+      }
     } catch {
       dire('Recherche impossible. Vérifiez votre accès à Internet puis réessayez.');
     }
