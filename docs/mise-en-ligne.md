@@ -118,3 +118,15 @@ GOOGLE_APPLICATION_CREDENTIALS=/chemin/vers/cle.json GCLOUD_PROJECT=unikiagents 
 - Informez les agents de ce qui est public au scan (voir le [manuel](manuel-service-numerique.md)).
 - Ne gardez pas de fiches ou de photos sur des ordinateurs personnels.
 - Bloquez dans **Utilisateurs** le compte d'une personne qui quitte le service.
+
+## Mettre en ligne depuis GitHub
+
+Une fois la liaison faite et le code dans la branche `main` : onglet **Actions** du dépôt, **Déployer**, **Run workflow**. Les essais tournent d'abord ; la mise en ligne (règles puis application) n'a lieu que s'ils passent. Le bouton ne publie que la branche `main`.
+
+La liaison n'utilise aucune clé (Workload Identity Federation). Côté Google Cloud, projet `unikiagents` :
+
+- groupe d'identités `github`, fournisseur `unikiproject`, limité à ce dépôt et à `main` ;
+- compte de service `github-deploiement` : publication de l'application et des règles, lecture de la configuration, aucun droit de lecture sur les fiches ;
+- pour couper l'accès, désactiver ce compte de service.
+
+Toute personne qui peut écrire dans `main` peut publier : n'y ajoutez que des personnes de confiance.
