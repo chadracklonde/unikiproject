@@ -1,4 +1,5 @@
 import { chargerReglages } from '../data/reglages.js';
+import { chargerSignature } from '../data/signature.js';
 import {
   ajusterApercus,
   ajusterCartes,
@@ -24,6 +25,23 @@ const AGENT_ESSAI = {
   photoUrl: '',
 };
 
+// Fausses images pour le test : les vraies ne figurent jamais sur un spécimen.
+const fausseImage = (largeur, hauteur, dessin) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${largeur} ${hauteur}" width="${largeur}" height="${hauteur}">${dessin}<text x="50%" y="55%" text-anchor="middle" font-family="sans-serif" font-size="${largeur / 8}">SPÉCIMEN</text></svg>`
+  )}`;
+const TRAIT = '<path d="M5 60 C30 0 50 90 75 40 S120 20 155 50" fill="none" stroke="#1b2f7a" stroke-width="3"/>';
+const ROND = '<circle cx="50" cy="50" r="46" fill="none" stroke="#1b2f7a" stroke-width="4"/>';
+
+function signatureEssai(mode) {
+  return {
+    mode,
+    signature: fausseImage(160, 90, TRAIT),
+    sceau: fausseImage(100, 100, ROND),
+    combinee: fausseImage(160, 100, `${ROND}${TRAIT}`),
+  };
+}
+
 export function vueTestImpression() {
   return {
     titre: 'Test d’impression',
@@ -41,8 +59,11 @@ async function monterTestImpression() {
 
   let carte;
   try {
-    const reglages = await chargerReglages();
-    carte = await preparerCarte(AGENT_ESSAI, reglages, { specimen: true });
+    const [reglages, { mode }] = await Promise.all([chargerReglages(), chargerSignature()]);
+    carte = await preparerCarte(AGENT_ESSAI, reglages, {
+      specimen: true,
+      signature: signatureEssai(mode),
+    });
   } catch {
     if (!document.body.contains(racine)) return;
     racine.innerHTML = `

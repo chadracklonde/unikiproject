@@ -9,15 +9,18 @@ Référence : docs/cahier-des-charges.md, docs/maquette-carte-officiel.png, docs
 - Tester les règles de sécurité avec les émulateurs avant tout déploiement.
 
 ## Technique
-- PWA (Vite), Firebase Auth, Firestore, Storage, Hosting.
-- Connexion : nom d'utilisateur converti en `<nom>@uniki.local` (src/model.js). Inscription libre désactivée. Rôles par custom claims `role` = `admin` ou `saisie` (scripts/set-role.mjs). Mot de passe oublié : réinitialisation par l'administrateur.
+- PWA (Vite), Firebase Auth, Firestore, Hosting. Forfait gratuit : les photos sont dans Firestore (`photosPubliques`, `photosOriginales`), pas de Storage.
+- Connexion : nom d'utilisateur converti en `<nom>@uniki.local` (src/model.js). Comptes et rôles (`admin` ou `saisie`) gérés par l’écran Utilisateurs : `utilisateurs/{uid}` prime sur le custom claim `role` (scripts/set-role.mjs, pour le premier administrateur). Inscription autorisée côté Firebase : un compte sans rôle n’a aucun accès. Mot de passe oublié : réinitialisation par l'administrateur.
 - Impression : Evolis Primacy, CR80 85,6 × 54 mm, recto puis verso (deux travaux d'impression), agent par agent (public/carte.html).
 
 ## Données
 - `agents/{id}` (privé) : nom, dateNaissance, adresse, fonction, grade, service, categorie, matricule, numeroCarte, anneeEngagement, emailPro, consentementEmail, dateDelivrance, dateExpiration, verificationId.
-- `verifications/{verificationId}` (public, lecture par identifiant seulement) : photoUrl, nom, matricule, fonction, grade, service, categorie, numeroCarte, anneeAcademique, anneeEngagement, emailPro (si accord), dateDelivrance, dateExpiration, statut, nomRecteur. JAMAIS adresse ni date de naissance.
-- `reglages/general` : dureeValidite, afficherAnnee, nomRecteur, adresses, siteWeb, adresseVerification.
-- `journal/{id}` : acteur, action, agentId, date. Ajout seulement.
+- `verifications/{verificationId}` (public, lecture par identifiant seulement) : agentId, photoUrl, nom, matricule, fonction, grade, service, categorie, numeroCarte, anneeAcademique, anneeEngagement, emailPro (si accord), dateDelivrance, dateExpiration, statut, nomRecteur. JAMAIS adresse ni date de naissance.
+- `reglages/general` : dureeValidite, afficherAnnee, nomRecteur, adresses, siteWeb, adresseVerification, sansExpiration, services (liste proposée dans la fiche, saisie libre possible).
+- `modifications/{agentId}` (privé) : correction en attente d'une carte déjà imprimée ; approuvée par l'administrateur, appliquée à la confirmation de l'impression.
+- `signature/recteur` (privé) : images de la signature et du sceau.
+- `journal/{id}` : acteur, action, agentId, date, detail. Ajout seulement.
+- Chaque réimpression du recto crée un nouveau code QR ; la page publique doit refléter la fiche (voir `firestore.rules`).
 
 ## À confirmer avant impression réelle
 - Adresse définitive du code QR (ex. carte.univ-kindu.ac.cd).

@@ -1,4 +1,4 @@
-import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
+import { addDoc, collection, getDocs, limit, orderBy, query, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase.js';
 
 const ACTIONS = {
@@ -13,6 +13,12 @@ const ACTIONS = {
   annulation_carte: 'Annulation d’une carte',
   carte_perdue: 'Carte déclarée perdue',
   remplacement_carte: 'Remplacement d’une carte',
+  modification_signature: 'Signature et sceau modifiés',
+  validation_modification: 'Validation d’une modification',
+  abandon_modification: 'Abandon d’une modification',
+  gestion_utilisateur: 'Gestion d’un utilisateur',
+  export_liste: 'Export de la liste des agents',
+  ajout_service: 'Ajout d’un service',
 };
 
 export function libelleAction(code) {
@@ -30,7 +36,19 @@ export async function listerJournal(maximum = 100) {
       acteur: data.acteur || '',
       action: data.action || '',
       agentId: data.agentId || null,
+      detail: data.detail || '',
       date: data.date && typeof data.date.toDate === 'function' ? data.date.toDate() : null,
     };
   });
+}
+
+// Sans attendre : hors connexion, Firestore enverra l'entrée plus tard.
+export function noterExport(uid, detail) {
+  addDoc(collection(db, 'journal'), {
+    acteur: uid,
+    action: 'export_liste',
+    agentId: null,
+    date: serverTimestamp(),
+    detail,
+  }).catch(() => {});
 }

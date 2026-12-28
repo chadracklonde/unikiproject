@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CONTACTS,
   ROLES,
   STATUTS_IMPRIMABLES,
   TRANSITIONS_ADMIN,
@@ -11,8 +12,15 @@ import {
   carteImprimable,
   dateIsoAujourdHui,
   dateIsoValide,
+  etatPublic,
+  differences,
+  REGLAGES_DEFAUT,
+  fusionner,
   fichePublique,
   formatDateCourte,
+  formaterNumeroCarte,
+  lienAppel,
+  lienWhatsApp,
   loginEmail,
   matriculeKey,
   nomComplet,
@@ -61,6 +69,56 @@ test('libellés et rôles', () => {
 test('adresse du QR', () => {
   assert.equal(verificationUrl('https://x.cd/', 'ab'), 'https://x.cd/v/ab');
   assert.equal(verificationUrl('https://x.cd', 'ab'), 'https://x.cd/v/ab');
+});
+
+test('numéro de carte séquentiel', () => {
+  assert.equal(formaterNumeroCarte(1, '2026'), 'UNIKI-2026-00001');
+  assert.equal(formaterNumeroCarte(42, '2027'), 'UNIKI-2027-00042');
+  assert.equal(formaterNumeroCarte(123456, '2028'), 'UNIKI-2028-123456');
+});
+
+test('verdict public de la carte', () => {
+  const now = new Date('2027-01-10T12:00:00Z');
+  const fiche = (extra = {}) => ({ statut: 'imprimee', dateExpiration: '2027-09-30', ...extra });
+
+  const valide = etatPublic(fiche(), now);
+  assert.equal(valide.valide, true);
+  assert.equal(valide.etat, 'valide');
+  assert.equal(valide.titre, 'Carte authentique et valide');
+  assert.equal(valide.libelleEtat, 'Valide');
+
+  const expiree = etatPublic(fiche({ dateExpiration: '2026-12-31' }), now);
+  assert.equal(expiree.valide, false);
+  assert.equal(expiree.titre, 'Non valide');
+  assert.equal(expiree.libelleEtat, 'Expirée');
+  assert.match(expiree.detail, /31\/12\/2026/);
+
+  for (const [statut, libelle] of [
+    ['brouillon', 'Non validée'],
+    ['suspendue', 'Suspendue'],
+    ['perdue', 'Perdue'],
+    ['annulee', 'Annulée']
+  ]) {
+    const resultat = etatPublic(fiche({ statut }), now);
+    assert.equal(resultat.valide, false, statut);
+    assert.equal(resultat.titre, 'Non valide', statut);
+    assert.equal(resultat.libelleEtat, libelle, statut);
+  }
+});
+
+test('contacts et liens de la page publique', () => {
+  assert.deepEqual(CONTACTS, {
+    whatsapp: '+243814479335',
+    telephones: ['+243814479335', '+243818270427'],
+    email: 'info@univ-kindu.ac.cd'
+  });
+  assert.equal(lienWhatsApp(), 'https://wa.me/243814479335');
+  assert.equal(
+    lienWhatsApp('Carte n° UNIKI-2026-00001 perdue'),
+    'https://wa.me/243814479335?text=Carte%20n%C2%B0%20UNIKI-2026-00001%20perdue'
+  );
+  assert.equal(lienAppel('+243814479335'), 'tel:+243814479335');
+  assert.equal(lienAppel('+243818270427'), 'tel:+243818270427');
 });
 
 test('carte imprimable et transitions d’administration', () => {
@@ -176,7 +234,6 @@ test('validation de la fiche : erreurs usuelles', () => {
     'service',
     'categorie',
     'matricule',
-    'anneeEngagement',
     'dateDelivrance',
     'consentementPhoto',
     'consentementDonnees'
@@ -210,7 +267,7 @@ test('fiche publique : jamais l’adresse ni la date de naissance', () => {
     numeroCarte: 'UNIKI-2026-00001',
     anneeAcademique: '2026-2027',
     statut: 'brouillon',
-    photoUrl: 'https://exemple.test/photo.jpg',
+    photoChemin: 'public/a-1.jpg',
     dateExpiration: '2027-12-27',
     consentementEmail: true,
     emailPro: 'jean.kasongo@univ-kindu.ac.cd'
@@ -250,4 +307,39 @@ test('validation des réglages', () => {
   assert.ok(invalides.erreurs.siteWeb);
   assert.ok(invalides.erreurs.adresseVerification);
   assert.equal(validerReglages({ ...valides.valeurs, dureeValidite: 121 }).valide, false);
+});
+
+const agentModele = {
+  nom: 'KASONGO', postnom: '', prenom: 'Jean', grade: 'Assistant', fonction: 'Enseignant',
+  adresse: 'Adresse fictive', dateNaissance: '1985-04-12', matricule: 'M-1', photoChemin: 'public/a-1.jpg',
+  numeroCarte: 'UNIKI-2026-00001', statut: 'imprimee', verificationId: 'v1', consentementEmail: false, emailPro: '',
+};
+
+test('modification en attente : fusion sans toucher au numéro, au statut ni au code', () => {
+  const fusion = fusionner(agentModele, {
+    grade: 'Chef de travaux', numeroCarte: 'X', statut: 'brouillon', verificationId: 'v2', approuvee: true,
+  });
+  assert.equal(fusion.grade, 'Chef de travaux');
+  assert.equal(fusion.numeroCarte, 'UNIKI-2026-00001');
+  assert.equal(fusion.statut, 'imprimee');
+  assert.equal(fusion.verificationId, 'v1');
+  assert.equal('approuvee' in fusion, false);
+  assert.equal(fusionner(agentModele, null), agentModele);
+});
+
+test('modification en attente : liste des différences', () => {
+  assert.deepEqual(differences(agentModele, { ...agentModele, grade: 'Chef de travaux' }), [
+    { champ: 'grade', libelle: 'Grade', avant: 'Assistant', apres: 'Chef de travaux' },
+  ]);
+});
+
+test('fiche publique : identifiant de la fiche, sans donnée privée', () => {
+  const publique = fichePublique(agentModele, '', 'agent-1');
+  assert.equal(publique.agentId, 'agent-1');
+  assert.equal('adresse' in publique, false);
+  assert.equal('dateNaissance' in publique, false);
+});
+
+test('adresse du code QR par défaut : le site de l’Université sur Firebase', () => {
+  assert.equal(REGLAGES_DEFAUT.adresseVerification, 'https://unikiagents.web.app');
 });

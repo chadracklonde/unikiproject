@@ -10,3 +10,4 @@ dist/
 serviceAccount*.json
 donnees/
 photos/
+uniki-sauvegarde-*.json

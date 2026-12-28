@@ -1,7 +1,6 @@
-import { getApp, getApps, initializeApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import { getApp, getApps, initializeApp, deleteApp } from 'firebase/app';
+import { connectAuthEmulator, getAuth, inMemoryPersistence, initializeAuth } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
-import { connectStorageEmulator, getStorage } from 'firebase/storage';
 
 const env = import.meta.env;
 
@@ -15,14 +14,12 @@ const config = {
   authDomain:
     env.VITE_FIREBASE_AUTH_DOMAIN || (projectId ? `${projectId}.firebaseapp.com` : ''),
   projectId,
-  storageBucket:
-    env.VITE_FIREBASE_STORAGE_BUCKET || (projectId ? `${projectId}.appspot.com` : ''),
   appId:
     env.VITE_FIREBASE_APP_ID ||
     (emulatorMode ? '1:000000000000:web:0000000000000000000000' : '')
 };
 
-const requiredKeys = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'appId'];
+const requiredKeys = ['apiKey', 'authDomain', 'projectId', 'appId'];
 
 /**
  * Vrai si la configuration Firebase est complète. En mode émulateur, des valeurs
@@ -37,19 +34,29 @@ if (firebaseConfigured) {
   const app = getApps().length ? getApp() : initializeApp(config);
   const auth = getAuth(app);
   const db = getFirestore(app);
-  const storage = getStorage(app);
 
   if (emulatorMode && !globalThis.__unikiEmulatorsConnected) {
     connectAuthEmulator(auth, `http://${emulatorHost}:9099`, { disableWarnings: true });
     connectFirestoreEmulator(db, emulatorHost, 8080);
-    connectStorageEmulator(storage, emulatorHost, 9199);
     globalThis.__unikiEmulatorsConnected = true;
   }
 
-  services = { app, auth, db, storage };
+  services = { app, auth, db };
+}
+
+/**
+ * Seconde application Firebase, pour créer le compte d’une autre personne sans
+ * déconnecter l’administrateur. À fermer avec « fermer » après usage.
+ */
+export function ouvrirSessionSeparee() {
+  const autre = initializeApp(config, `creation-${Date.now()}`);
+  const auth = initializeAuth(autre, { persistence: inMemoryPersistence });
+  if (emulatorMode) {
+    connectAuthEmulator(auth, `http://${emulatorHost}:9099`, { disableWarnings: true });
+  }
+  return { auth, fermer: () => deleteApp(autre) };
 }
 
 export const app = services?.app ?? null;
 export const auth = services?.auth ?? null;
 export const db = services?.db ?? null;
-export const storage = services?.storage ?? null;

@@ -2,6 +2,8 @@ import { getAuthState } from '../auth.js';
 import { chargerReglages, enregistrerReglages } from '../data/reglages.js';
 import { REGLAGES_DEFAUT, validerReglages, verificationUrl } from '../model.js';
 import { escapeHtml, icon } from '../ui.js';
+import { monterBlocSignature } from './reglages-signature.js';
+import { monterBlocSauvegarde } from './reglages-sauvegarde.js';
 
 export function vueReglages() {
   return {
@@ -37,6 +39,10 @@ async function monter() {
 
   racine.innerHTML = gabarit(reglages);
   brancher(racine, reglages);
+  monterBlocSignature(racine);
+  const sauvegarde = document.createElement('div');
+  racine.appendChild(sauvegarde);
+  monterBlocSauvegarde(sauvegarde);
 }
 
 function messageErreur(erreur) {
@@ -73,6 +79,15 @@ function gabarit(reglages) {
           </div>
           <div class="champ champ-case-seul">
             <div class="champ-case">
+              <label class="case-label" for="sansExpiration">
+                <input id="sansExpiration" name="sansExpiration" type="checkbox" ${valeur.sansExpiration ? 'checked' : ''} aria-describedby="sansExpiration-aide" />
+                <span>Pas de date d’expiration</span>
+              </label>
+              <p id="sansExpiration-aide" class="aide">Cochée : les fiches enregistrées à partir de maintenant n’expirent pas, et la durée ci-dessus est ignorée. Une carte existante change quand sa fiche est enregistrée de nouveau.</p>
+            </div>
+          </div>
+          <div class="champ champ-case-seul">
+            <div class="champ-case">
               <label class="case-label" for="afficherAnnee">
                 <input id="afficherAnnee" name="afficherAnnee" type="checkbox" ${valeur.afficherAnnee ? 'checked' : ''} aria-describedby="afficherAnnee-aide afficherAnnee-erreur" />
                 <span>Afficher l’année académique sur la carte</span>
@@ -84,13 +99,25 @@ function gabarit(reglages) {
         </div>
       </section>
 
+      <section class="bloc-formulaire" aria-labelledby="titre-services">
+        <h2 id="titre-services">Services</h2>
+        <div class="grille-champs">
+          <div class="champ champ-plein">
+            <label for="services">Services de l’Université <span class="facultatif">(un par ligne)</span></label>
+            <textarea id="services" name="services" rows="8" aria-describedby="services-aide services-erreur">${escapeHtml((valeur.services || []).join('\n'))}</textarea>
+            <p id="services-aide" class="aide">Ils sont proposés dans la liste déroulante de la fiche d’un agent. La saisie libre reste possible, et les fiches existantes ne changent pas.</p>
+            <p id="services-erreur" class="message-erreur" role="alert" hidden></p>
+          </div>
+        </div>
+      </section>
+
       <section class="bloc-formulaire" aria-labelledby="titre-recteur">
         <h2 id="titre-recteur">Recteur et Université</h2>
         <div class="grille-champs">
           <div class="champ champ-plein">
             <label for="nomRecteur">Nom du Recteur <span class="facultatif">(à renseigner avant impression)</span></label>
             <input id="nomRecteur" name="nomRecteur" type="text" maxlength="120" autocomplete="off" value="${escapeHtml(valeur.nomRecteur)}" placeholder="Ex. : Prof. …" aria-describedby="nomRecteur-aide nomRecteur-erreur" />
-            <p id="nomRecteur-aide" class="aide">Nom imprimé sous la signature du Recteur et affiché sur la page de vérification des nouvelles cartes.</p>
+            <p id="nomRecteur-aide" class="aide">Nom imprimé sous la signature du Recteur et affiché sur la page de vérification. Une carte réimprimée prend le nom en vigueur.</p>
             <p id="nomRecteur-erreur" class="message-erreur" role="alert" hidden></p>
           </div>
           <div class="champ champ-plein">
@@ -105,7 +132,7 @@ function gabarit(reglages) {
           </div>
           <div class="champ">
             <label for="adresseVerification">Adresse de base du code QR <span class="requis" aria-hidden="true">*</span></label>
-            <input id="adresseVerification" name="adresseVerification" type="url" inputmode="url" required autocomplete="off" value="${escapeHtml(valeur.adresseVerification)}" placeholder="https://unikicartes.web.app" aria-describedby="adresseVerification-aide adresseVerification-erreur" />
+            <input id="adresseVerification" name="adresseVerification" type="url" inputmode="url" required autocomplete="off" value="${escapeHtml(valeur.adresseVerification)}" placeholder="https://unikiagents.web.app" aria-describedby="adresseVerification-aide adresseVerification-erreur" />
             <p id="adresseVerification-aide" class="aide">Chaque code QR contient cette adresse suivie de <code>/v/</code> et de l’identifiant aléatoire de la carte : <span id="apercu-qr" class="apercu-qr"></span></p>
             <p id="adresseVerification-erreur" class="message-erreur" role="alert" hidden></p>
           </div>
@@ -139,6 +166,7 @@ function brancher(racine, reglagesInitiaux) {
   const champs = [
     'dureeValidite',
     'afficherAnnee',
+    'services',
     'nomRecteur',
     'adresses',
     'siteWeb',
@@ -148,7 +176,9 @@ function brancher(racine, reglagesInitiaux) {
   const lireValeurs = () => ({
     dureeValidite: formulaire.querySelector('#dureeValidite').value,
     afficherAnnee: formulaire.querySelector('#afficherAnnee').checked,
+    sansExpiration: formulaire.querySelector('#sansExpiration').checked,
     nomRecteur: formulaire.querySelector('#nomRecteur').value,
+    services: formulaire.querySelector('#services').value,
     adresses: formulaire.querySelector('#adresses').value,
     siteWeb: formulaire.querySelector('#siteWeb').value,
     adresseVerification: formulaire.querySelector('#adresseVerification').value,

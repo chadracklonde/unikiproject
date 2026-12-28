@@ -8,14 +8,19 @@ import {
   subscribeAuth
 } from './auth.js';
 import { loginEmail, roleLabel } from './model.js';
-import { escapeHtml, icon } from './ui.js';
+import { SIGNATURE_PIED, escapeHtml, icon } from './ui.js';
 import { consumeFlash } from './flash.js';
+import { effacerBrouillon } from './brouillon.js';
 import { vueAgents } from './views/agents.js';
 import { vueFormulaireAgent } from './views/agent-form.js';
 import { vueCarte } from './views/carte.js';
 import { vueTestImpression } from './views/test-impression.js';
 import { vueReglages } from './views/reglages.js';
+import { vueServices } from './views/services.js';
 import { vueJournal } from './views/journal.js';
+import { vueUtilisateurs } from './views/utilisateurs.js';
+import { vueCompte } from './views/compte.js';
+import { afficherVerificationPublique } from './views/verification.js';
 import { viderFeuilleImpression } from './card.js';
 
 const root = document.querySelector('#app');
@@ -23,8 +28,9 @@ const root = document.querySelector('#app');
 const NAVIGATION = [
   { path: '/', label: 'Accueil', icone: 'dashboard', roles: ['admin', 'saisie'] },
   { path: '/agents', label: 'Agents', icone: 'agents', roles: ['admin', 'saisie'] },
+  { path: '/utilisateurs', label: 'Utilisateurs', icone: 'agents', roles: ['admin'] },
   { path: '/journal', label: 'Journal', icone: 'journal', roles: ['admin'] },
-  { path: '/reglages', label: 'Réglages', icone: 'reglages', roles: ['admin'] }
+  { path: '/reglages', label: 'Réglages', icone: 'reglages', roles: ['admin', 'saisie'] }
 ];
 
 let authState = getAuthState();
@@ -35,6 +41,10 @@ let connexionEnCours = false;
 function normaliserChemin(pathname) {
   if (!pathname || pathname === '/') return '/';
   return pathname.replace(/\/+$/, '');
+}
+
+function estRoutePublique(chemin) {
+  return chemin === '/v' || chemin.startsWith('/v/');
 }
 
 function naviguer(chemin, { remplacer = false } = {}) {
@@ -84,6 +94,8 @@ document.addEventListener('click', (event) => {
 async function deconnecter(bouton) {
   bouton.disabled = true;
   try {
+    // Ordinateur partagé : la saisie en cours ne reste pas après la déconnexion.
+    effacerBrouillon(localStorage, getAuthState().user?.uid);
     await logout();
     // L'état d'authentification redirige vers la page de connexion.
   } catch {
@@ -109,7 +121,7 @@ subscribeAuth((nouvelEtat) => {
       currentPath = '/';
       window.history.replaceState({}, '', '/');
     }
-  } else if (authState.ready && !currentPath.startsWith('/v/') && currentPath !== '/connexion') {
+  } else if (authState.ready && !estRoutePublique(currentPath) && currentPath !== '/connexion') {
     // Ne rediriger qu'une fois l'état d'authentification connu, pour préserver
     // un lien direct (par exemple /agents/… ou /reglages) après rechargement.
     currentPath = '/connexion';
@@ -121,12 +133,36 @@ subscribeAuth((nouvelEtat) => {
 
 startAuth();
 
+function definirIndexationPublique(active) {
+  let meta = document.querySelector('meta#robots-verification');
+  if (active) {
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.id = 'robots-verification';
+      meta.name = 'robots';
+      meta.content = 'noindex, nofollow';
+      document.head.appendChild(meta);
+    }
+  } else if (meta) {
+    meta.remove();
+  }
+}
+
 function rendre() {
   viderFeuilleImpression();
-  if (currentPath.startsWith('/v/')) {
-    afficherVerificationPublique();
+  if (estRoutePublique(currentPath)) {
+    definirIndexationPublique(true);
+    const segments = currentPath.slice('/v'.length).replace(/^\/+/, '').split('/');
+    let id = '';
+    try {
+      id = segments.length === 1 ? decodeURIComponent(segments[0] || '') : '';
+    } catch {
+      id = '';
+    }
+    afficherVerificationPublique(root, id);
     return;
   }
+  definirIndexationPublique(false);
 
   if (!firebaseConfigured) {
     afficherConfigurationManquante();
@@ -178,30 +214,6 @@ function afficherConfigurationManquante() {
         déjà les émulateurs Firebase avec des données fictives.</p>
       </div>
     </main>`;
-}
-
-function afficherVerificationPublique() {
-  document.title = 'Vérification d’une carte — UNIKI';
-  root.innerHTML = `
-    <div class="page-publique">
-      <header class="entete-publique">
-        <img src="/logo-uniki.png" alt="" width="44" height="52" />
-        <div>
-          <p class="surtitre">Université de Kindu</p>
-          <p class="titre-public">Vérification d’une carte de service</p>
-        </div>
-      </header>
-      <main id="contenu" class="contenu-public">
-        <section class="panneau panneau-message">
-          <span class="pastille-icone">${icon('shield')}</span>
-          <h1 id="titre-page" tabindex="-1">Page de vérification en préparation</h1>
-          <p>La vérification publique des cartes sera activée à l’étape suivante du projet.</p>
-        </section>
-      </main>
-      <footer class="pied pied-public">
-        <p>Université de Kindu · Service numérique</p>
-      </footer>
-    </div>`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -307,10 +319,10 @@ function afficherConnexion() {
 
           <div class="note-connexion">
             <p><strong>Compte :</strong> les comptes sont créés uniquement par l’administrateur.</p>
-            <p><strong>Mot de passe oublié :</strong> demandez sa réinitialisation à l’administrateur.</p>
+            <p><strong>Mot de passe oublié :</strong> demandez un nouveau compte à l’administrateur.</p>
           </div>
         </div>
-        <p class="mention-legale">Service numérique · Université de Kindu</p>
+        <p class="mention-legale">${SIGNATURE_PIED}</p>
       </section>
     </main>`;
 
@@ -469,7 +481,7 @@ function afficherApplication() {
 
           <div class="compte">
             <div class="compte-identite">
-              <span class="compte-nom">${escapeHtml(nomUtilisateur)}</span>
+              <a class="compte-nom" href="/compte" data-link title="Changer mon mot de passe">${escapeHtml(nomUtilisateur)}</a>
               <span class="badge-role">${escapeHtml(roleLabel(role))}</span>
             </div>
             <button type="button" class="bouton-deconnexion" data-action="logout" aria-label="Se déconnecter">
@@ -489,8 +501,7 @@ function afficherApplication() {
       </main>
 
       <footer class="pied">
-        <p>Université de Kindu · Service numérique</p>
-        <p>UNIKI — cartes de service</p>
+        <p>${SIGNATURE_PIED}</p>
       </footer>
 
       <nav class="navigation-mobile" aria-label="Navigation principale">
@@ -531,13 +542,18 @@ function resoudrePage(role, nomUtilisateur) {
     if (segments.length === 1) return vueFormulaireAgent({ id });
     return pageIntrouvable();
   }
+  if (currentPath === '/compte') return vueCompte();
+  if (currentPath === '/utilisateurs') {
+    if (role !== 'admin') return pageAccesRefuse();
+    return vueUtilisateurs();
+  }
   if (currentPath === '/journal') {
     if (role !== 'admin') return pageAccesRefuse();
     return vueJournal();
   }
   if (currentPath === '/reglages') {
-    if (role !== 'admin') return pageAccesRefuse();
-    return vueReglages();
+    if (role === 'admin') return vueReglages();
+    return role === 'saisie' ? vueServices() : pageAccesRefuse();
   }
   return pageIntrouvable();
 }
@@ -559,12 +575,25 @@ function pageAccueil(role, nomUtilisateur) {
     },
     estAdmin
       ? {
+          href: '/utilisateurs',
+          icone: 'agents',
+          titre: 'Utilisateurs',
+          texte: 'Ajouter les personnes qui se connectent, choisir leur rôle, les bloquer.'
+        }
+      : null,
+    estAdmin
+      ? {
           href: '/reglages',
           icone: 'reglages',
           titre: 'Réglages',
-          texte: 'Durée de validité, année académique, Recteur, adresses et coordonnées.'
+          texte: 'Durée de validité, année académique, services, Recteur, adresses et coordonnées.'
         }
-      : null,
+      : {
+          href: '/reglages',
+          icone: 'reglages',
+          titre: 'Services',
+          texte: 'Ajouter les services proposés dans la fiche d’un agent.'
+        },
     estAdmin
       ? {
           href: '/journal',
@@ -612,7 +641,7 @@ function pageAccueil(role, nomUtilisateur) {
                 ? '<p>En tant qu’administrateur, vous gérez les comptes, validez, suspendez ou annulez les cartes, modifiez les réglages et consultez le journal.</p>'
                 : '<p>En tant qu’agent de saisie, vous créez et modifiez les fiches et imprimez les cartes validées. La validation, la suspension et les réglages sont réservés à l’administrateur.</p>'
             }
-            <p class="note">Compte : <strong>${escapeHtml(nomUtilisateur)}</strong>. Pour changer de rôle ou réinitialiser votre mot de passe, contactez l’administrateur.</p>
+            <p class="note">Compte : <strong>${escapeHtml(nomUtilisateur)}</strong>. Pour changer de mot de passe, touchez votre nom en haut de l’écran. Pour changer de rôle, contactez l’administrateur.</p>
           </section>
           <section class="panneau panneau-info" aria-labelledby="titre-securite">
             <h2 id="titre-securite">Bon à savoir</h2>

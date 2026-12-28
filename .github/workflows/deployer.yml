@@ -1,0 +1,63 @@
+# Mise en ligne par le bouton « Run workflow » (onglet Actions). Aucune clé :
+# GitHub prouve son identité à Google (Workload Identity Federation), et Google
+# n'accepte que la branche main de ce dépôt.
+name: Déployer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploiement
+  cancel-in-progress: false
+
+jobs:
+  essais:
+    name: Essais
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:rules
+
+  publier:
+    name: Mise en ligne
+    needs: essais
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: google-github-actions/auth@v2
+        with:
+          project_id: unikiagents
+          workload_identity_provider: projects/762944105969/locations/global/workloadIdentityPools/github/providers/unikiproject
+          service_account: github-deploiement@unikiagents.iam.gserviceaccount.com
+      - name: Configuration web de l'application
+        run: |
+          npx firebase apps:sdkconfig WEB --project unikiagents --json > "$RUNNER_TEMP/web.json"
+          node scripts/config-web.mjs "$RUNNER_TEMP/web.json" > .env.production.local
+      - name: Règles de sécurité
+        run: npx firebase deploy --only firestore:rules --project unikiagents --non-interactive
+      - name: Application
+        run: npx firebase deploy --only hosting --project unikiagents --non-interactive
+      - name: Le site répond
+        run: curl --fail --silent --show-error --retry 3 --output /dev/null https://unikiagents.web.app/

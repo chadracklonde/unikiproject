@@ -4,10 +4,36 @@ export function loginEmail(username) {
   return `${u}@uniki.local`;
 }
 
+export const MOT_DE_PASSE_MIN = 10;
+
+// La fiche utilisateur prime sur l'ancien rôle du compte (miroir des règles).
+export function roleEffectif(fiche, ancienRole) {
+  const role = fiche ? (fiche.actif === true ? fiche.role : '') : ancienRole;
+  return ROLES.includes(role) ? role : '';
+}
+
+export function validerUtilisateur({ nom = '', motDePasse = '', role = '' }) {
+  const valeurs = { nom: nom.trim().toLowerCase(), motDePasse, role };
+  const erreurs = {};
+  if (!/^[a-z0-9._-]{3,30}$/.test(valeurs.nom)) {
+    erreurs.nom = 'De 3 à 30 caractères : lettres sans accent, chiffres, point ou tiret, sans espace.';
+  }
+  if (motDePasse.length < MOT_DE_PASSE_MIN) {
+    erreurs.motDePasse = `Au moins ${MOT_DE_PASSE_MIN} caractères.`;
+  }
+  if (!ROLES.includes(role)) erreurs.role = 'Choisissez un rôle.';
+  return { valide: Object.keys(erreurs).length === 0, erreurs, valeurs };
+}
+
 // Identifiant aléatoire placé dans le code QR (jamais le matricule)
 export const newVerificationId = () => crypto.randomUUID().replaceAll('-', '');
 
 export const verificationUrl = (base, id) => `${String(base || '').replace(/\/+$/, '')}/v/${id}`;
+
+// Numéro de carte séquentiel : « UNIKI-2026-00001 ».
+export function formaterNumeroCarte(valeur, annee) {
+  return `UNIKI-${annee}-${String(valeur).padStart(5, '0')}`;
+}
 
 export const ROLES = ['admin', 'saisie'];
 
@@ -22,6 +48,16 @@ export const CONTACTS = {
   telephones: ['+243814479335', '+243818270427'],
   email: 'info@univ-kindu.ac.cd',
 };
+
+export function lienWhatsApp(message = '') {
+  const numero = CONTACTS.whatsapp.replace(/[^0-9]/g, '');
+  const texte = message ? `?text=${encodeURIComponent(message)}` : '';
+  return `https://wa.me/${numero}${texte}`;
+}
+
+export function lienAppel(numero) {
+  return `tel:${String(numero).replace(/[^0-9+]/g, '')}`;
+}
 
 /* ------------------------------------------------------------------ */
 /* Statuts et catégories                                               */
@@ -75,6 +111,7 @@ export const CATEGORIE_LABELS = {
 // (l'ancien statut 'valide' reste accepté) ; dateExpiration : 'AAAA-MM-JJ'
 export function cardState({ statut, dateExpiration }, now = new Date()) {
   if (statut === 'valide' || statut === 'validee' || statut === 'imprimee') {
+    if (dateExpiration === '') return 'valide'; // carte sans date d'expiration
     const end = new Date(`${dateExpiration}T23:59:59+02:00`); // heure de Kindu
     if (Number.isNaN(end.getTime())) return 'inconnue';
     return now > end ? 'expiree' : 'valide';
@@ -87,6 +124,49 @@ export function cardState({ statut, dateExpiration }, now = new Date()) {
 // Une carte n'est imprimable que si elle est validée ou imprimée et non expirée.
 export function carteImprimable(fiche, now = new Date()) {
   return cardState(fiche, now) === 'valide';
+}
+
+const ETATS_PUBLICS = {
+  valide: 'Valide',
+  expiree: 'Expirée',
+  brouillon: 'Non validée',
+  suspendue: 'Suspendue',
+  perdue: 'Perdue',
+  annulee: 'Annulée',
+  inconnue: 'Inconnue',
+};
+
+// Verdict affiché sur la page publique de vérification.
+export function etatPublic(fiche, now = new Date()) {
+  const etat = cardState(fiche, now);
+  if (etat === 'valide') {
+    return {
+      etat,
+      valide: true,
+      titre: 'Carte authentique et valide',
+      detail: 'Cette carte de service est reconnue par l’Université de Kindu.',
+      libelleEtat: ETATS_PUBLICS.valide,
+    };
+  }
+  let detail = 'Cette carte de service n’est pas valide.';
+  if (etat === 'expiree') {
+    detail = `Cette carte a expiré le ${formatDateCourte(fiche.dateExpiration)}.`;
+  } else if (etat === 'brouillon') {
+    detail = 'Cette carte n’a pas encore été validée par l’Université de Kindu.';
+  } else if (etat === 'suspendue') {
+    detail = 'Cette carte est suspendue : elle ne peut pas être utilisée.';
+  } else if (etat === 'perdue') {
+    detail = 'Cette carte a été déclarée perdue.';
+  } else if (etat === 'annulee') {
+    detail = 'Cette carte a été annulée.';
+  }
+  return {
+    etat,
+    valide: false,
+    titre: 'Non valide',
+    detail,
+    libelleEtat: ETATS_PUBLICS[etat] || ETATS_PUBLICS.inconnue,
+  };
 }
 
 // Action inscrite au journal lors d'un changement de statut par l'administrateur.
@@ -196,7 +276,9 @@ export function validerFiche(brut = {}, { aujourdHui = dateIsoAujourdHui() } = {
     service: nettoyer(brut.service),
     categorie: String(brut.categorie ?? '').trim(),
     matricule: normaliserMatricule(brut.matricule),
-    anneeEngagement: Number.parseInt(String(brut.anneeEngagement ?? '').trim(), 10),
+    // Facultative : '' quand elle n'est pas connue.
+    anneeEngagement:
+      String(brut.anneeEngagement ?? '').trim() === '' ? '' : Number(brut.anneeEngagement),
     emailPro: nettoyer(brut.emailPro).toLowerCase(),
     consentementEmail: Boolean(brut.consentementEmail),
     consentementPhoto: Boolean(brut.consentementPhoto),
@@ -241,9 +323,10 @@ export function validerFiche(brut = {}, { aujourdHui = dateIsoAujourdHui() } = {
   }
   const anneeMax = Number(aujourdHui.slice(0, 4)) + 1;
   if (
-    !Number.isInteger(valeurs.anneeEngagement) ||
-    valeurs.anneeEngagement < 1950 ||
-    valeurs.anneeEngagement > anneeMax
+    valeurs.anneeEngagement !== '' &&
+    (!Number.isInteger(valeurs.anneeEngagement) ||
+      valeurs.anneeEngagement < 1950 ||
+      valeurs.anneeEngagement > anneeMax)
   ) {
     erreurs.anneeEngagement = `Indiquez une année d’engagement valide (1950 à ${anneeMax}).`;
   }
@@ -266,12 +349,82 @@ export function validerFiche(brut = {}, { aujourdHui = dateIsoAujourdHui() } = {
   return { valide: Object.keys(erreurs).length === 0, erreurs, valeurs };
 }
 
+// Champs du formulaire et de la photo : ceux qu’une correction peut changer.
+// Le libellé vide marque un champ technique, non montré à l’administrateur.
+const LIBELLES_CHAMPS = {
+  nom: 'Nom',
+  postnom: 'Postnom',
+  prenom: 'Prénom',
+  dateNaissance: 'Date de naissance',
+  adresse: 'Adresse',
+  fonction: 'Fonction',
+  grade: 'Grade',
+  service: 'Service',
+  categorie: 'Catégorie',
+  matricule: 'Matricule',
+  anneeEngagement: 'Année d’engagement',
+  emailPro: 'E-mail professionnel',
+  consentementEmail: 'Accord pour afficher l’e-mail',
+  consentementPhoto: '',
+  consentementDonnees: '',
+  dateDelivrance: 'Date de délivrance',
+  dateExpiration: 'Date d’expiration',
+  anneeAcademique: 'Année académique',
+  photoChemin: 'Photo',
+  photoOriginalChemin: '',
+};
+
+export const CHAMPS_MODIFIABLES = Object.keys(LIBELLES_CHAMPS);
+
+// Les photos sont rangées dans la base : ce document correspond au chemin.
+export function refPhoto(chemin) {
+  const publique = /^public\/([A-Za-z0-9_-]+)\.jpg$/.exec(chemin || '');
+  if (publique) return { collection: 'photosPubliques', nom: publique[1] };
+  const originale = /^originaux\/([A-Za-z0-9_-]+)\/([A-Za-z0-9]+)\.jpg$/.exec(chemin || '');
+  if (originale) return { collection: 'photosOriginales', nom: `${originale[1]}-${originale[2]}` };
+  return null;
+}
+
+// Fiche telle qu’elle sera une fois la modification en attente appliquée.
+export function fusionner(agent, modification) {
+  if (!modification) return agent;
+  const fusion = { ...agent };
+  for (const champ of CHAMPS_MODIFIABLES) {
+    if (champ in modification) fusion[champ] = modification[champ];
+  }
+  // Adresse d’affichage, calculée à la lecture et jamais enregistrée.
+  if ('photoUrl' in modification) fusion.photoUrl = modification.photoUrl;
+  return fusion;
+}
+
+export function differences(agent, modification) {
+  const apres = fusionner(agent, modification);
+  return CHAMPS_MODIFIABLES.filter(
+    (champ) => LIBELLES_CHAMPS[champ] && agent[champ] !== apres[champ]
+  ).map((champ) => ({
+    champ,
+    libelle: LIBELLES_CHAMPS[champ],
+    avant: agent[champ],
+    apres: apres[champ],
+  }));
+}
+
+// '' = pas de date d'expiration. Sinon on garde la date déjà fixée, s'il y en a une.
+export function expirationCarte(reglages, dateDelivrance, actuelle = '') {
+  if (reglages?.sansExpiration) return '';
+  const duree = Number.isInteger(reglages?.dureeValidite)
+    ? reglages.dureeValidite
+    : REGLAGES_DEFAUT.dureeValidite;
+  return actuelle || ajouterMois(dateDelivrance, duree);
+}
+
 // Champs recopiés dans la fiche publique de vérification.
 // JAMAIS l'adresse personnelle ni la date de naissance.
-export function fichePublique(fiche, nomRecteur = '') {
+export function fichePublique(fiche, nomRecteur = '', agentId = '') {
   return {
+    agentId,
     verificationId: fiche.verificationId,
-    photoUrl: fiche.photoUrl || '',
+    photoChemin: fiche.photoChemin || '',
     nom: nomComplet(fiche),
     matricule: fiche.matricule,
     fonction: fiche.fonction,
@@ -295,13 +448,29 @@ export function fichePublique(fiche, nomRecteur = '') {
 
 export const REGLAGES_DEFAUT = {
   dureeValidite: 12,
+  sansExpiration: false,
+  services: [],
   afficherAnnee: true,
   nomRecteur: '',
   adresses:
     'Lwama 1 ; Lwama 2, route Lokando ; avenue Inga, commune de Kasuku (Kindu, Province du Maniema, RDC).',
   siteWeb: 'https://univ-kindu.ac.cd',
-  adresseVerification: 'https://unikicartes.web.app',
+  adresseVerification: 'https://unikiagents.web.app',
 };
+
+// Signature et sceau du Recteur : « deux » images séparées ou « une » seule.
+// Une chaîne vide signifie qu’aucune image n’est importée.
+export const SIGNATURE_VIDE = { mode: 'deux', signature: '', sceau: '', combinee: '' };
+
+// Images attendues par le choix en cours et pas encore importées.
+export function imagesManquantes(signature) {
+  const s = signature || SIGNATURE_VIDE;
+  const attendues =
+    s.mode === 'une'
+      ? [['combinee', 'image signée et cachetée']]
+      : [['signature', 'signature'], ['sceau', 'sceau']];
+  return attendues.filter(([champ]) => !s[champ]).map(([, libelle]) => libelle);
+}
 
 function urlValide(valeur, { httpsSeulement = false } = {}) {
   try {
@@ -313,12 +482,34 @@ function urlValide(valeur, { httpsSeulement = false } = {}) {
   }
 }
 
+// Un service par ligne ; sans doublon (majuscules ignorées), rangés.
+function listeServices(brut = []) {
+  const lignes = Array.isArray(brut) ? brut : String(brut).split('\n');
+  const uniques = new Map();
+  for (const nom of lignes.map(nettoyer).filter(Boolean)) {
+    if (!uniques.has(nom.toLowerCase())) uniques.set(nom.toLowerCase(), nom);
+  }
+  return [...uniques.values()].sort((a, b) => a.localeCompare(b, 'fr'));
+}
+
+// Ajout d'un service à la liste (agents de saisie et administrateurs).
+export function ajoutService(brut, existants = []) {
+  const nom = nettoyer(brut);
+  let erreur = '';
+  if (nom.length < 2 || nom.length > 100) erreur = 'Indiquez un nom de 2 à 100 caractères.';
+  else if (existants.some((s) => s.toLowerCase() === nom.toLowerCase())) erreur = 'Ce service est déjà dans la liste.';
+  else if (existants.length >= 300) erreur = 'La liste contient déjà 300 services.';
+  return { nom, erreur };
+}
+
 export function validerReglages(brut = {}) {
   const erreurs = {};
   const valeurs = {
     dureeValidite: Number.parseInt(String(brut.dureeValidite ?? '').trim(), 10),
     afficherAnnee: Boolean(brut.afficherAnnee),
+    sansExpiration: Boolean(brut.sansExpiration),
     nomRecteur: nettoyer(brut.nomRecteur),
+    services: listeServices(brut.services),
     adresses: String(brut.adresses ?? '').replace(/[ \t]+$/gm, '').trim(),
     siteWeb: nettoyer(brut.siteWeb),
     adresseVerification: nettoyer(brut.adresseVerification),
@@ -330,6 +521,9 @@ export function validerReglages(brut = {}) {
     valeurs.dureeValidite > 120
   ) {
     erreurs.dureeValidite = 'Indiquez une durée entre 1 et 120 mois.';
+  }
+  if (valeurs.services.length > 300 || valeurs.services.some((s) => s.length < 2 || s.length > 100)) {
+    erreurs.services = 'Chaque service compte de 2 à 100 caractères (300 services au plus).';
   }
   if (valeurs.nomRecteur.length > 120) {
     erreurs.nomRecteur = 'Le nom du Recteur ne doit pas dépasser 120 caractères.';
@@ -345,7 +539,7 @@ export function validerReglages(brut = {}) {
   }
   if (!urlValide(valeurs.adresseVerification, { httpsSeulement: false })) {
     erreurs.adresseVerification =
-      'Indiquez l’adresse de base du code QR, par exemple https://unikicartes.web.app.';
+      'Indiquez l’adresse de base du code QR, par exemple https://unikiagents.web.app.';
   }
   if (valeurs.adresseVerification.length > 200) {
     erreurs.adresseVerification = 'L’adresse de vérification est trop longue.';

@@ -1,4 +1,5 @@
 import { libelleAction, listerJournal } from '../data/journal.js';
+import { listerUtilisateurs } from '../data/utilisateurs.js';
 import { escapeHtml, formatDateHeureFr, icon } from '../ui.js';
 
 export function vueJournal() {
@@ -33,7 +34,11 @@ function monter() {
     zone.setAttribute('aria-busy', 'true');
     zone.innerHTML = '<div class="chargement-liste" role="status">Chargement du journal…</div>';
     try {
-      const entrees = await listerJournal(100);
+      const [entrees, comptes] = await Promise.all([
+        listerJournal(100),
+        listerUtilisateurs().catch(() => []),
+      ]);
+      const noms = new Map(comptes.map((compte) => [compte.uid, compte.nom]));
       zone.setAttribute('aria-busy', 'false');
       if (entrees.length === 0) {
         zone.innerHTML = `
@@ -46,7 +51,7 @@ function monter() {
       }
       zone.innerHTML = `
         <ol class="liste-journal">
-          ${entrees.map((entree) => elementEntree(entree)).join('')}
+          ${entrees.map((entree) => elementEntree(entree, noms)).join('')}
         </ol>`;
     } catch (erreur) {
       zone.setAttribute('aria-busy', 'false');
@@ -70,19 +75,20 @@ function monter() {
   charger();
 }
 
-function elementEntree(entree) {
+function elementEntree(entree, noms) {
   const date = formatDateHeureFr(entree.date) || 'Date inconnue';
-  const acteur = entree.acteur ? entree.acteur.slice(0, 8) : '—';
+  // Sans fiche utilisateur (compte ancien), il ne reste que l’identifiant.
+  const acteur = noms.get(entree.acteur) || (entree.acteur ? `${entree.acteur.slice(0, 8)}…` : '—');
   const fiche = entree.agentId
     ? `<a href="/agents/${encodeURIComponent(entree.agentId)}" data-link>Voir la fiche</a>`
-    : 'Réglages généraux';
+    : entree.action === 'gestion_utilisateur' ? 'Comptes' : entree.action === 'export_liste' ? 'Liste des agents' : 'Réglages généraux';
   return `
     <li class="entree-journal">
       <div class="entree-journal-corps">
-        <p class="entree-journal-titre">${escapeHtml(libelleAction(entree.action))}</p>
+        <p class="entree-journal-titre">${escapeHtml(libelleAction(entree.action))}${entree.detail ? ` — ${escapeHtml(entree.detail)}` : ''}</p>
         <p class="entree-journal-meta">
           <span>${fiche}</span>
-          <span>Compte : ${escapeHtml(acteur)}…</span>
+          <span>Compte : ${escapeHtml(acteur)}</span>
         </p>
       </div>
       <time class="entree-journal-date">${escapeHtml(date)}</time>

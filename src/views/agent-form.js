@@ -1,16 +1,18 @@
 import { getAuthState } from '../auth.js';
+import { effacerBrouillon, garderBrouillon, lireBrouillon } from '../brouillon.js';
 import { chargerAgent, enregistrerFiche } from '../data/agents.js';
+import { chargerModification } from '../data/modifications.js';
 import { chargerReglages } from '../data/reglages.js';
 import { setFlash } from '../flash.js';
 import {
   CATEGORIES,
   CATEGORIE_LABELS,
-  REGLAGES_DEFAUT,
   STATUTS_MODIFIABLES,
-  ajouterMois,
+  expirationCarte,
   anneeAcademique,
   dateIsoAujourdHui,
   dateIsoValide,
+  fusionner,
   nomComplet,
   statutLabel,
   validerFiche
@@ -26,6 +28,7 @@ import {
   exporterPhoto
 } from '../photo.js';
 import { escapeHtml, formatDateFr, icon } from '../ui.js';
+import { brancherApercuDirect, gabaritApercuDirect } from './apercu-direct.js';
 
 export function vueFormulaireAgent({ id = null } = {}) {
   const estCreation = !id;
@@ -45,11 +48,13 @@ async function monterFormulaire({ id, estCreation }) {
 
   let agent = null;
   let reglages;
+  let modification = null;
   try {
     [agent, reglages] = await Promise.all([
       estCreation ? Promise.resolve(null) : chargerAgent(id),
       chargerReglages(),
     ]);
+    if (agent?.carteImprimee) modification = await chargerModification(id);
   } catch (erreur) {
     if (!document.body.contains(racine)) return;
     racine.innerHTML = `
@@ -90,7 +95,18 @@ async function monterFormulaire({ id, estCreation }) {
     return;
   }
 
-  construireFormulaire({ racine, agent, reglages, estCreation, estAdmin });
+  // Le formulaire reprend la correction en attente, s’il y en a une.
+  construireFormulaire({
+    racine,
+    agent: agent && {
+      ...fusionner(agent, modification),
+      enAttente: Boolean(modification),
+      modificationLe: modification?.modifieLe,
+    },
+    reglages,
+    estCreation,
+    estAdmin,
+  });
 }
 
 function messageErreurChargement(erreur) {
@@ -310,7 +326,6 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin }) {
             label: 'Année d’engagement',
             valeur: valeurs.anneeEngagement,
             type: 'number',
-            requis: true,
             attrs: { min: 1950, max: anneeMax, step: 1, inputmode: 'numeric', placeholder: 'Ex. : 2012' },
           })}
         </div>
@@ -365,17 +380,21 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin }) {
             valeur: valeurs.dateDelivrance,
             type: 'date',
             requis: true,
-            aide: `Durée de validité pour les nouvelles cartes : ${reglages.dureeValidite} mois (réglage de l’administrateur, non imprimé sur la carte).`,
+            aide: reglages.sansExpiration
+              ? 'Les cartes n’ont pas de date d’expiration (réglage de l’administrateur).'
+              : `Durée de validité pour les nouvelles cartes : ${reglages.dureeValidite} mois (réglage de l’administrateur, non imprimé sur la carte).`,
             attrs: { min: '2000-01-01' },
           })}
         </div>
         <p class="aide note-statut">${
           estCreation
             ? 'À l’enregistrement, la fiche démarre au statut « Brouillon ». Seul l’administrateur peut ensuite valider la carte.'
-            : agent.statut === 'imprimee'
-              ? 'Cette carte est imprimée. Si vous modifiez la fiche, elle repassera au statut « Validée » et devra être réimprimée.'
+            : agent.carteImprimee
+              ? `Cette carte est imprimée : elle reste valide avec les informations actuelles. Vos modifications s’appliqueront à la prochaine impression${estAdmin ? '.' : ', après validation par l’administrateur.'}${agent.enAttente ? ' Une modification est déjà en attente : ce formulaire la reprend.' : ''}`
               : agent.statut === 'validee'
-                ? 'La carte est validée. Les modifications de fiche restent possibles avant l’impression.'
+                ? estAdmin
+                  ? 'La carte est validée. Les modifications de fiche restent possibles avant l’impression.'
+                  : 'La carte est validée. Si vous la modifiez, elle repassera en « Brouillon » et devra être revalidée.'
                 : agent.statut === 'brouillon'
                   ? 'La fiche est encore un brouillon : elle pourra être modifiée librement avant validation.'
                   : estAdmin
@@ -454,12 +473,46 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin }) {
     </form>`;
 }
 
+// Liste des services des réglages, avec « Autre » pour la saisie libre.
+// Le champ « service » reste la seule valeur lue ; la liste ne fait que le remplir.
+const AUTRE = '__autre';
+
+function brancherListeService(racine, services) {
+  const champ = racine.querySelector('#service');
+  if (!services.length || !champ) return () => {};
+  champ.insertAdjacentHTML(
+    'beforebegin',
+    `<select id="service-liste" aria-label="Service d’affectation">
+      <option value="">Choisir un service</option>
+      ${services.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
+      <option value="${AUTRE}">Autre (saisir)</option>
+    </select>`
+  );
+  const liste = racine.querySelector('#service-liste');
+  const synchroniser = () => {
+    liste.value = services.includes(champ.value) ? champ.value : champ.value ? AUTRE : '';
+    champ.hidden = liste.value !== AUTRE;
+  };
+  liste.addEventListener('change', () => {
+    const autre = liste.value === AUTRE;
+    champ.value = autre ? '' : liste.value;
+    champ.hidden = !autre;
+    champ.dispatchEvent(new Event('input', { bubbles: true }));
+    if (autre) champ.focus();
+  });
+  synchroniser();
+  return synchroniser;
+}
+
 /* ------------------------------------------------------------------ */
 /* Montage et interactions                                             */
 /* ------------------------------------------------------------------ */
 
 function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }) {
   racine.innerHTML = gabaritFormulaire({ agent, reglages, estCreation, estAdmin });
+  racine.classList.add('avec-apercu');
+  const majListeService = brancherListeService(racine, reglages.services || []);
+  racine.querySelector('#formulaire-agent').insertAdjacentHTML('afterend', gabaritApercuDirect());
 
   const formulaire = racine.querySelector('#formulaire-agent');
   const erreurGlobale = racine.querySelector('#erreur-formulaire');
@@ -468,10 +521,6 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
   const apercuExpiration = racine.querySelector('#apercu-expiration');
   const apercuAnnee = racine.querySelector('#apercu-annee');
 
-  const duree = Number.isInteger(reglages?.dureeValidite)
-    ? reglages.dureeValidite
-    : REGLAGES_DEFAUT.dureeValidite;
-
   const majApercuCarte = () => {
     const valeur = champDelivrance.value;
     if (!dateIsoValide(valeur)) {
@@ -479,13 +528,10 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
       apercuAnnee.textContent = '—';
       return;
     }
-    if (!estCreation && agent && valeur === agent.dateDelivrance) {
-      apercuExpiration.textContent = formatDateFr(agent.dateExpiration);
-      apercuAnnee.textContent = agent.anneeAcademique || anneeAcademique(valeur);
-      return;
-    }
-    apercuExpiration.textContent = formatDateFr(ajouterMois(valeur, duree));
-    apercuAnnee.textContent = anneeAcademique(valeur);
+    const inchangee = !estCreation && agent && valeur === agent.dateDelivrance;
+    const expiration = expirationCarte(reglages, valeur, inchangee ? agent.dateExpiration : '');
+    apercuExpiration.textContent = expiration ? formatDateFr(expiration) : 'Sans expiration';
+    apercuAnnee.textContent = (inchangee && agent.anneeAcademique) || anneeAcademique(valeur);
   };
   majApercuCarte();
 
@@ -562,6 +608,45 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
     return valeurs;
   };
 
+  let redessiner = () => {};
+
+  // Nouvelle fiche : la saisie est gardée tant qu’elle n’est pas enregistrée.
+  const uid = getAuthState().user?.uid;
+  const garder = () => {
+    if (estCreation && uid) garderBrouillon(localStorage, uid, lireValeurs());
+  };
+  const repris = estCreation && uid ? lireBrouillon(localStorage, uid) : null;
+  if (repris) {
+    for (const id of champsTexte) {
+      const champ = formulaire.querySelector(`#${id}`);
+      if (champ && repris[id]) champ.value = repris[id];
+    }
+    for (const id of champsCase) {
+      const champ = formulaire.querySelector(`#${id}`);
+      if (champ) champ.checked = Boolean(repris[id]);
+    }
+    majApercuCarte();
+    majListeService();
+    formulaire.insertAdjacentHTML(
+      'afterbegin',
+      `<div class="alerte alerte-avertissement" role="status" data-brouillon><p>Saisie non enregistrée reprise. Ajoutez de nouveau la photo.</p>
+        <button type="button" class="bouton bouton-secondaire" data-effacer-brouillon>Effacer</button></div>`
+    );
+    formulaire.querySelector('[data-effacer-brouillon]').addEventListener('click', () => {
+      effacerBrouillon(localStorage, uid);
+      formulaire.reset();
+      formulaire.querySelector('[data-brouillon]').remove();
+      majApercuCarte();
+      majListeService();
+      redessiner();
+    });
+  }
+  formulaire.querySelector('.actions-formulaire a')?.addEventListener('click', () => {
+    if (estCreation && uid) effacerBrouillon(localStorage, uid);
+  });
+  formulaire.addEventListener('input', garder);
+  formulaire.addEventListener('change', garder);
+
   formulaire.addEventListener('input', (evenement) => {
     const id = evenement.target?.id;
     if (!id) return;
@@ -601,6 +686,19 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
     photoErreur.hidden = !message;
   };
 
+  const ficheSaisie = () => {
+    const valeurs = lireValeurs();
+    const inchangee = !estCreation && agent && valeurs.dateDelivrance === agent.dateDelivrance;
+    return {
+      ...valeurs,
+      numeroCarte: agent?.numeroCarte || '',
+      anneeAcademique:
+        (inchangee && agent.anneeAcademique) ||
+        (dateIsoValide(valeurs.dateDelivrance) ? anneeAcademique(valeurs.dateDelivrance) : ''),
+      photoUrl: urlApercu || photoExistante,
+    };
+  };
+
   const afficherApercu = () => {
     if (urlApercu) {
       URL.revokeObjectURL(urlApercu);
@@ -614,6 +712,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
     } else {
       apercuPhoto.innerHTML = `<span class="apercu-vide">${icon('user')}<span>Photo requise</span></span>`;
     }
+    redessiner();
   };
 
   const diametreCadre = () => {
@@ -755,6 +854,10 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
 
   let enregistrementEnCours = false;
 
+  redessiner = brancherApercuDirect(racine, reglages, ficheSaisie);
+  formulaire.addEventListener('input', redessiner);
+  formulaire.addEventListener('change', redessiner);
+
   formulaire.addEventListener('submit', async (evenement) => {
     evenement.preventDefault();
     if (enregistrementEnCours) return;
@@ -764,7 +867,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
     const resultat = validerFiche(brut);
     const erreurs = { ...resultat.erreurs };
 
-    if (!photoExistante && !photoNouvelle) {
+    if (!photoExistante && !photoNouvelle && !agent?.photoChemin) {
       afficherErreurPhoto('Ajoutez la photo de l’agent : prenez une photo ou choisissez un fichier.');
     } else {
       afficherErreurPhoto('');
@@ -778,7 +881,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
       focusPremierInvalide();
       return;
     }
-    if (!photoExistante && !photoNouvelle) {
+    if (!photoExistante && !photoNouvelle && !agent?.photoChemin) {
       formulaire.querySelector('#bouton-fichier').focus();
       return;
     }
@@ -801,14 +904,20 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
         reglages,
         utilisateur,
         estAdmin,
+        ficheLe: agent?.modifieLe,
+        modificationLe: agent?.modificationLe,
       });
+      if (estCreation) effacerBrouillon(localStorage, utilisateur.uid);
 
       let message = estCreation
         ? `Fiche enregistrée : ${nomComplet(resultat.valeurs)} (carte n° ${enregistrement.numeroCarte}). Statut : brouillon.`
         : 'Modifications enregistrées.';
-      if (!estCreation && agent.statut === 'imprimee') {
-        message +=
-          ' La carte passe au statut « Validée » : réimprimez-la pour mettre la carte physique à jour.';
+      if (enregistrement.enAttente) {
+        message = enregistrement.approuvee
+          ? 'Modification enregistrée : réimprimez la carte pour l’appliquer.'
+          : 'Modification enregistrée : l’administrateur doit la valider. La carte actuelle reste valable.';
+      } else if (!estCreation && !estAdmin && agent.statut === 'validee') {
+        message = 'Modifications enregistrées. La carte repasse en « Brouillon » : elle doit être revalidée.';
       }
       setFlash(message, 'succes');
       window.dispatchEvent(
