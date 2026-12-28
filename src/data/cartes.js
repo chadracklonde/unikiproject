@@ -10,6 +10,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { memeInstant } from './modifications.js';
+import { majRecherche } from './recherche.js';
 import {
   CHAMPS_MODIFIABLES,
   STATUTS,
@@ -158,7 +159,7 @@ export async function confirmerImpression({
   const refs = preparer(agentId, utilisateur);
   const recteur = nettoyerNom(nomRecteur);
   try {
-    return await runTransaction(db, async (transaction) => {
+    const resultat = await runTransaction(db, async (transaction) => {
       const snap = await transaction.get(refs.agentRef);
       if (!snap.exists()) throw new Error('Fiche introuvable.');
       const agent = snap.data();
@@ -231,6 +232,9 @@ export async function confirmerImpression({
       });
       return { premiereImpression: !agent.carteImprimee, verificationId: code };
     });
+    // Sans attendre : un échec se rattrape depuis les Réglages.
+    majRecherche(agentId).catch(() => {});
+    return resultat;
   } catch (erreur) {
     throw traduireErreur(erreur);
   }
@@ -308,7 +312,7 @@ export async function remplacerCarte({ agentId, utilisateur }) {
   const journalRef = doc(collection(db, 'journal'));
 
   try {
-    return await runTransaction(db, async (transaction) => {
+    const resultat = await runTransaction(db, async (transaction) => {
       // Toutes les lectures avant toute écriture.
       const snap = await transaction.get(agentRef);
       if (!snap.exists()) throw new Error('Fiche introuvable.');
@@ -387,6 +391,8 @@ export async function remplacerCarte({ agentId, utilisateur }) {
         dateExpiration,
       };
     });
+    majRecherche(agentId).catch(() => {});
+    return resultat;
   } catch (erreur) {
     throw traduireErreur(erreur);
   }

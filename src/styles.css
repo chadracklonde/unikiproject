@@ -3008,3 +3008,7 @@ a.compte-nom { color: inherit; }
 .champ input[hidden] { display: none; }
 #service-liste + #service { margin-top: 8px; }
 #formulaire-service + .bloc-formulaire { margin-top: 16px; }
+
+/* Accueil public */
+.entete-publique .lien-connexion { margin-left: auto; }
+#formulaire-recherche { display: grid; gap: 14px; }

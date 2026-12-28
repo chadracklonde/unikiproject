@@ -10,6 +10,7 @@ import {
 import { db } from '../firebase.js';
 import { chargerModification, memeInstant } from './modifications.js';
 import { avecPhoto, contenuPhoto, refDocumentPhoto } from './photos.js';
+import { majRecherche } from './recherche.js';
 import {
   CHAMPS_MODIFIABLES,
   STATUTS_MODIFIABLES,
@@ -289,6 +290,8 @@ export async function enregistrerFiche({
       }
     }
 
+    // Le matricule ou le nom a pu changer. Sans attendre.
+    majRecherche(id).catch(() => {});
     return resultat;
   } catch (erreur) {
     throw traduireErreur(erreur);

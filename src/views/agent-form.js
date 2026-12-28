@@ -450,7 +450,7 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin }) {
         <h2 id="titre-consentements">Consentements de l’agent</h2>
         ${caseACocher({
           id: 'consentementPhoto',
-          label: 'L’agent consent à l’utilisation de sa photo pour sa carte de service et la page de vérification.',
+          label: 'L’agent consent à l’utilisation de sa photo pour sa carte de service et la page de vérification, consultable avec le code QR ou avec son matricule et son nom.',
           checked: valeurs.consentementPhoto,
           aide: 'L’original de la photo reste privé ; seule une copie recadrée est publiée sur la page de vérification.',
         })}

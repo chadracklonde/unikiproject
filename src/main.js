@@ -17,6 +17,7 @@ import { vueCarte } from './views/carte.js';
 import { vueTestImpression } from './views/test-impression.js';
 import { vueReglages } from './views/reglages.js';
 import { vueServices } from './views/services.js';
+import { afficherAccueilPublic } from './views/accueil-public.js';
 import { vueJournal } from './views/journal.js';
 import { vueUtilisateurs } from './views/utilisateurs.js';
 import { vueCompte } from './views/compte.js';
@@ -121,7 +122,12 @@ subscribeAuth((nouvelEtat) => {
       currentPath = '/';
       window.history.replaceState({}, '', '/');
     }
-  } else if (authState.ready && !estRoutePublique(currentPath) && currentPath !== '/connexion') {
+  } else if (
+    authState.ready &&
+    !estRoutePublique(currentPath) &&
+    currentPath !== '/connexion' &&
+    currentPath !== '/'
+  ) {
     // Ne rediriger qu'une fois l'état d'authentification connu, pour préserver
     // un lien direct (par exemple /agents/… ou /reglages) après rechargement.
     currentPath = '/connexion';
@@ -175,6 +181,10 @@ function rendre() {
   }
 
   if (!authState.user) {
+    if (currentPath === '/') {
+      afficherAccueilPublic(root, naviguer);
+      return;
+    }
     afficherConnexion();
     return;
   }
