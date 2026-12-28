@@ -114,6 +114,7 @@ function squelette(contenu) {
           <p class="surtitre">Université de Kindu</p>
           <p class="titre-public">Vérification d’une carte de service</p>
         </div>
+        <a class="bouton bouton-secondaire lien-connexion" href="/" data-link>Accueil</a>
       </header>
       <main id="contenu" class="contenu-public">
         ${contenu}

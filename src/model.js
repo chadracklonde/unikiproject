@@ -443,6 +443,20 @@ export function fichePublique(fiche, nomRecteur = '', agentId = '') {
 }
 
 /* ------------------------------------------------------------------ */
+/* Recherche publique                                                  */
+/* ------------------------------------------------------------------ */
+
+// Identifiant d'une entrée de recherche : matricule ET nom de famille, pour
+// qu'on ne puisse ni parcourir la liste ni deviner une fiche avec un seul des deux.
+export async function cleRecherche(matricule, nom) {
+  const m = normaliserMatricule(matricule);
+  const n = normaliserTexte(nom).replace(/[^a-z0-9]+/g, ' ').trim();
+  if (!m || !n) return '';
+  const empreinte = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${m}|${n}`));
+  return [...new Uint8Array(empreinte)].map((o) => o.toString(16).padStart(2, '0')).join('');
+}
+
+/* ------------------------------------------------------------------ */
 /* Réglages                                                            */
 /* ------------------------------------------------------------------ */
 

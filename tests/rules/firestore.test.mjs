@@ -846,3 +846,23 @@ test('réglages : la saisie ajoute des services, sans rien retirer ni changer d�
   await assertFails(updateDoc(ref, { services: ['Scolarité', 'Bibliothèque', 'X'], modifiePar: 'admin1', modifieLe: serverTimestamp() }));
   await assertSucceeds(setDoc(doc(saisie(), 'journal/s1'), { acteur: 'saisie1', action: 'ajout_service', agentId: null, date: serverTimestamp(), detail: 'Bibliothèque' }));
 });
+
+test('recherche publique : une fiche par sa clé exacte, jamais de liste', async () => {
+  const CLE = 'f'.repeat(64);
+  const entree = { agentId: 'agent-1', verificationId: VERIF_ID };
+  await semerCarte({ statut: 'imprimee', carteImprimee: true });
+  await assertFails(setDoc(doc(anonyme(), 'recherche/' + CLE), entree));
+  await assertFails(setDoc(doc(saisie(), 'recherche/' + CLE), { ...entree, verificationId: NOUVEAU_VERIF_ID }));
+  await assertFails(setDoc(doc(saisie(), 'recherche/' + CLE), { ...entree, nom: 'KASONGO' }));
+  await assertSucceeds(setDoc(doc(saisie(), 'recherche/' + CLE), entree));
+  await assertSucceeds(getDoc(doc(anonyme(), 'recherche/' + CLE)));
+  await assertFails(getDocs(collection(anonyme(), 'recherche')));
+  await assertSucceeds(getDocs(collection(saisie(), 'recherche')));
+  await assertFails(deleteDoc(doc(anonyme(), 'recherche/' + CLE)));
+  await assertSucceeds(deleteDoc(doc(saisie(), 'recherche/' + CLE)));
+});
+
+test('recherche publique : rien tant que la carte n’est pas imprimée', async () => {
+  await semerCarte();
+  await assertFails(setDoc(doc(saisie(), 'recherche/' + 'e'.repeat(64)), { agentId: 'agent-1', verificationId: VERIF_ID }));
+});

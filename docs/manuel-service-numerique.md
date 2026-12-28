@@ -84,3 +84,9 @@ Dans **Réglages**, l'administrateur saisit les services, un par ligne. Un agent
 Dans **Agents**, l'administrateur dispose des boutons **Excel** et **PDF**. L'export reprend les fiches affichées avec toutes leurs données saisies, date de naissance et adresse comprises (ni la photo ni les codes internes). Filtrez d'abord par service, statut ou catégorie si besoin. Pour le PDF, choisissez « Enregistrer en PDF » dans la fenêtre d'impression.
 
 Le fichier contient des données d'agents : gardez-le en lieu sûr et ne le partagez qu'avec les personnes autorisées. Chaque export est inscrit au journal.
+
+## Recherche publique
+
+La page d'accueil permet à toute personne de retrouver la fiche publique d'une carte imprimée avec le matricule et le nom (sans postnom ni prénom). Elle affiche les mêmes informations que le code QR. Il n'y a pas de recherche par le nom seul.
+
+Si une carte imprimée reste introuvable : **Réglages**, **Mettre à jour la recherche**.

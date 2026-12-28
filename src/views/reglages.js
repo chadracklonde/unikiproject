@@ -4,6 +4,7 @@ import { REGLAGES_DEFAUT, validerReglages, verificationUrl } from '../model.js';
 import { escapeHtml, icon } from '../ui.js';
 import { monterBlocSignature } from './reglages-signature.js';
 import { monterBlocSauvegarde } from './reglages-sauvegarde.js';
+import { monterBlocRecherche } from './reglages-recherche.js';
 
 export function vueReglages() {
   return {
@@ -43,6 +44,9 @@ async function monter() {
   const sauvegarde = document.createElement('div');
   racine.appendChild(sauvegarde);
   monterBlocSauvegarde(sauvegarde);
+  const recherche = document.createElement('div');
+  racine.appendChild(recherche);
+  monterBlocRecherche(recherche);
 }
 
 function messageErreur(erreur) {

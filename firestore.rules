@@ -559,6 +559,26 @@ service cloud.firestore {
     /* Compteur des numéros de carte et verrous de matricule               */
     /* ------------------------------------------------------------------ */
 
+    /* ------------------------------------------------------------------ */
+    /* Recherche publique (matricule et nom)                               */
+    /* ------------------------------------------------------------------ */
+
+    // L'identifiant est l'empreinte du matricule et du nom : il faut connaître
+    // les deux. Seules les cartes imprimées y figurent.
+    match /recherche/{cle} {
+      allow get: if true;
+      allow list: if staff();
+      allow create, update: if staff()
+        && cle.size() == 64
+        && request.resource.data.keys().hasOnly(['agentId', 'verificationId'])
+        && request.resource.data.keys().hasAll(['agentId', 'verificationId'])
+        && get(/databases/$(database)/documents/agents/$(request.resource.data.agentId))
+          .data.verificationId == request.resource.data.verificationId
+        && get(/databases/$(database)/documents/agents/$(request.resource.data.agentId))
+          .data.carteImprimee == true;
+      allow delete: if staff();
+    }
+
     match /compteurs/cartes {
       allow read: if staff();
       allow create: if staff()
