@@ -449,6 +449,7 @@ export function fichePublique(fiche, nomRecteur = '', agentId = '') {
 export const REGLAGES_DEFAUT = {
   dureeValidite: 12,
   sansExpiration: false,
+  services: [],
   afficherAnnee: true,
   nomRecteur: '',
   adresses:
@@ -481,6 +482,16 @@ function urlValide(valeur, { httpsSeulement = false } = {}) {
   }
 }
 
+// Un service par ligne ; sans doublon (majuscules ignorées), rangés.
+function listeServices(brut = []) {
+  const lignes = Array.isArray(brut) ? brut : String(brut).split('\n');
+  const uniques = new Map();
+  for (const nom of lignes.map(nettoyer).filter(Boolean)) {
+    if (!uniques.has(nom.toLowerCase())) uniques.set(nom.toLowerCase(), nom);
+  }
+  return [...uniques.values()].sort((a, b) => a.localeCompare(b, 'fr'));
+}
+
 export function validerReglages(brut = {}) {
   const erreurs = {};
   const valeurs = {
@@ -488,6 +499,7 @@ export function validerReglages(brut = {}) {
     afficherAnnee: Boolean(brut.afficherAnnee),
     sansExpiration: Boolean(brut.sansExpiration),
     nomRecteur: nettoyer(brut.nomRecteur),
+    services: listeServices(brut.services),
     adresses: String(brut.adresses ?? '').replace(/[ \t]+$/gm, '').trim(),
     siteWeb: nettoyer(brut.siteWeb),
     adresseVerification: nettoyer(brut.adresseVerification),
@@ -499,6 +511,9 @@ export function validerReglages(brut = {}) {
     valeurs.dureeValidite > 120
   ) {
     erreurs.dureeValidite = 'Indiquez une durée entre 1 et 120 mois.';
+  }
+  if (valeurs.services.length > 300 || valeurs.services.some((s) => s.length < 2 || s.length > 100)) {
+    erreurs.services = 'Chaque service compte de 2 à 100 caractères (300 services au plus).';
   }
   if (valeurs.nomRecteur.length > 120) {
     erreurs.nomRecteur = 'Le nom du Recteur ne doit pas dépasser 120 caractères.';

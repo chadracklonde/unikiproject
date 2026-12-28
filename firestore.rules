@@ -379,7 +379,7 @@ service cloud.firestore {
     function reglagesValides(d) {
       return d.keys().hasOnly([
           'dureeValidite', 'afficherAnnee', 'nomRecteur', 'adresses',
-          'siteWeb', 'adresseVerification', 'modifiePar', 'modifieLe', 'sansExpiration'
+          'siteWeb', 'adresseVerification', 'modifiePar', 'modifieLe', 'sansExpiration', 'services'
         ])
         && d.keys().hasAll([
           'dureeValidite', 'afficherAnnee', 'nomRecteur', 'adresses',
@@ -388,6 +388,7 @@ service cloud.firestore {
         && d.dureeValidite is int && d.dureeValidite >= 1 && d.dureeValidite <= 120
         && d.afficherAnnee is bool
         && d.get('sansExpiration', false) is bool
+        && d.get('services', []) is list && d.get('services', []).size() <= 300
         && d.nomRecteur is string && d.nomRecteur.size() <= 120
         && d.adresses is string && d.adresses.size() <= 500
         && estTexte(d.siteWeb, 8, 200) && d.siteWeb.matches('^https?://[^ ]+$')
@@ -474,7 +475,7 @@ service cloud.firestore {
         && d.get('detail', '') is string && d.get('detail', '').size() <= 120
         && (d.agentId == null
           ? admin() && d.action in ['modification_reglages', 'modification_signature',
-              'gestion_utilisateur']
+              'gestion_utilisateur', 'export_liste']
           : actionSurFiche(d) && estTexte(d.agentId, 1, 60)
             && existsAfter(/databases/$(database)/documents/agents/$(d.agentId)));
     }

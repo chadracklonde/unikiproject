@@ -99,6 +99,18 @@ function gabarit(reglages) {
         </div>
       </section>
 
+      <section class="bloc-formulaire" aria-labelledby="titre-services">
+        <h2 id="titre-services">Services</h2>
+        <div class="grille-champs">
+          <div class="champ champ-plein">
+            <label for="services">Services de l’Université <span class="facultatif">(un par ligne)</span></label>
+            <textarea id="services" name="services" rows="8" aria-describedby="services-aide services-erreur">${escapeHtml((valeur.services || []).join('\n'))}</textarea>
+            <p id="services-aide" class="aide">Ils sont proposés dans la liste déroulante de la fiche d’un agent. La saisie libre reste possible, et les fiches existantes ne changent pas.</p>
+            <p id="services-erreur" class="message-erreur" role="alert" hidden></p>
+          </div>
+        </div>
+      </section>
+
       <section class="bloc-formulaire" aria-labelledby="titre-recteur">
         <h2 id="titre-recteur">Recteur et Université</h2>
         <div class="grille-champs">
@@ -154,6 +166,7 @@ function brancher(racine, reglagesInitiaux) {
   const champs = [
     'dureeValidite',
     'afficherAnnee',
+    'services',
     'nomRecteur',
     'adresses',
     'siteWeb',
@@ -165,6 +178,7 @@ function brancher(racine, reglagesInitiaux) {
     afficherAnnee: formulaire.querySelector('#afficherAnnee').checked,
     sansExpiration: formulaire.querySelector('#sansExpiration').checked,
     nomRecteur: formulaire.querySelector('#nomRecteur').value,
+    services: formulaire.querySelector('#services').value,
     adresses: formulaire.querySelector('#adresses').value,
     siteWeb: formulaire.querySelector('#siteWeb').value,
     adresseVerification: formulaire.querySelector('#adresseVerification').value,

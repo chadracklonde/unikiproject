@@ -3002,3 +3002,8 @@ a.compte-nom { color: inherit; }
   .page-formulaire.avec-apercu > .formulaire-fiche { grid-column: 1; grid-row: span 1; }
   .page-formulaire.avec-apercu > .apercu-direct { grid-column: 2; margin-top: 0; position: sticky; top: 88px; align-self: start; }
 }
+
+/* Services et export */
+.actions-entete { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.champ input[hidden] { display: none; }
+#service-liste + #service { margin-top: 8px; }

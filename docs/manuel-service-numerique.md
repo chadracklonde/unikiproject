@@ -74,3 +74,13 @@ Les agents qui reçoivent une carte n'ont pas besoin de compte.
 ## Cartes sans date d'expiration
 
 Dans **Réglages**, l'administrateur peut cocher **Pas de date d'expiration**. Les fiches enregistrées ensuite n'expirent pas, et la page de vérification n'affiche plus de date d'expiration. Une carte existante ne change qu'au moment où sa fiche est enregistrée de nouveau ; si elle est déjà imprimée, la correction doit être validée puis réimprimée.
+
+## Services
+
+Dans **Réglages**, l'administrateur saisit les services, un par ligne. La fiche d'un agent les propose dans une liste déroulante. Le choix « Autre (saisir) » permet d'écrire un service absent de la liste. Modifier la liste ne change pas les fiches déjà enregistrées.
+
+## Exporter la liste des agents
+
+Dans **Agents**, l'administrateur dispose des boutons **Excel** et **PDF**. L'export reprend les fiches affichées : filtrez d'abord par service, statut ou catégorie si besoin. Pour le PDF, choisissez « Enregistrer en PDF » dans la fenêtre d'impression.
+
+Le fichier contient des données d'agents : gardez-le en lieu sûr et ne le partagez qu'avec les personnes autorisées. Chaque export est inscrit au journal.

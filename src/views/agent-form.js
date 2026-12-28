@@ -473,6 +473,37 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin }) {
     </form>`;
 }
 
+// Liste des services des réglages, avec « Autre » pour la saisie libre.
+// Le champ « service » reste la seule valeur lue ; la liste ne fait que le remplir.
+const AUTRE = '__autre';
+
+function brancherListeService(racine, services) {
+  const champ = racine.querySelector('#service');
+  if (!services.length || !champ) return () => {};
+  champ.insertAdjacentHTML(
+    'beforebegin',
+    `<select id="service-liste" aria-label="Service d’affectation">
+      <option value="">Choisir un service</option>
+      ${services.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
+      <option value="${AUTRE}">Autre (saisir)</option>
+    </select>`
+  );
+  const liste = racine.querySelector('#service-liste');
+  const synchroniser = () => {
+    liste.value = services.includes(champ.value) ? champ.value : champ.value ? AUTRE : '';
+    champ.hidden = liste.value !== AUTRE;
+  };
+  liste.addEventListener('change', () => {
+    const autre = liste.value === AUTRE;
+    champ.value = autre ? '' : liste.value;
+    champ.hidden = !autre;
+    champ.dispatchEvent(new Event('input', { bubbles: true }));
+    if (autre) champ.focus();
+  });
+  synchroniser();
+  return synchroniser;
+}
+
 /* ------------------------------------------------------------------ */
 /* Montage et interactions                                             */
 /* ------------------------------------------------------------------ */
@@ -480,6 +511,7 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin }) {
 function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }) {
   racine.innerHTML = gabaritFormulaire({ agent, reglages, estCreation, estAdmin });
   racine.classList.add('avec-apercu');
+  const majListeService = brancherListeService(racine, reglages.services || []);
   racine.querySelector('#formulaire-agent').insertAdjacentHTML('afterend', gabaritApercuDirect());
 
   const formulaire = racine.querySelector('#formulaire-agent');
@@ -594,6 +626,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
       if (champ) champ.checked = Boolean(repris[id]);
     }
     majApercuCarte();
+    majListeService();
     formulaire.insertAdjacentHTML(
       'afterbegin',
       `<div class="alerte alerte-avertissement" role="status" data-brouillon><p>Saisie non enregistrée reprise. Ajoutez de nouveau la photo.</p>
@@ -604,6 +637,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
       formulaire.reset();
       formulaire.querySelector('[data-brouillon]').remove();
       majApercuCarte();
+      majListeService();
       redessiner();
     });
   }

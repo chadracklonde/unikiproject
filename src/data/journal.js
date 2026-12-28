@@ -1,4 +1,4 @@
-import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
+import { addDoc, collection, getDocs, limit, orderBy, query, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase.js';
 
 const ACTIONS = {
@@ -17,6 +17,7 @@ const ACTIONS = {
   validation_modification: 'Validation d’une modification',
   abandon_modification: 'Abandon d’une modification',
   gestion_utilisateur: 'Gestion d’un utilisateur',
+  export_liste: 'Export de la liste des agents',
 };
 
 export function libelleAction(code) {
@@ -38,4 +39,15 @@ export async function listerJournal(maximum = 100) {
       date: data.date && typeof data.date.toDate === 'function' ? data.date.toDate() : null,
     };
   });
+}
+
+// Sans attendre : hors connexion, Firestore enverra l'entrée plus tard.
+export function noterExport(uid, detail) {
+  addDoc(collection(db, 'journal'), {
+    acteur: uid,
+    action: 'export_liste',
+    agentId: null,
+    date: serverTimestamp(),
+    detail,
+  }).catch(() => {});
 }

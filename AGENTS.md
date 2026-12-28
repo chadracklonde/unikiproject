@@ -16,7 +16,7 @@ Référence : docs/cahier-des-charges.md, docs/maquette-carte-officiel.png, docs
 ## Données
 - `agents/{id}` (privé) : nom, dateNaissance, adresse, fonction, grade, service, categorie, matricule, numeroCarte, anneeEngagement, emailPro, consentementEmail, dateDelivrance, dateExpiration, verificationId.
 - `verifications/{verificationId}` (public, lecture par identifiant seulement) : agentId, photoUrl, nom, matricule, fonction, grade, service, categorie, numeroCarte, anneeAcademique, anneeEngagement, emailPro (si accord), dateDelivrance, dateExpiration, statut, nomRecteur. JAMAIS adresse ni date de naissance.
-- `reglages/general` : dureeValidite, afficherAnnee, nomRecteur, adresses, siteWeb, adresseVerification.
+- `reglages/general` : dureeValidite, afficherAnnee, nomRecteur, adresses, siteWeb, adresseVerification, sansExpiration, services (liste proposée dans la fiche, saisie libre possible).
 - `modifications/{agentId}` (privé) : correction en attente d'une carte déjà imprimée ; approuvée par l'administrateur, appliquée à la confirmation de l'impression.
 - `signature/recteur` (privé) : images de la signature et du sceau.
 - `journal/{id}` : acteur, action, agentId, date, detail. Ajout seulement.

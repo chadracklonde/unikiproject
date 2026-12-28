@@ -36,6 +36,7 @@ export async function chargerReglages() {
       ? data.dureeValidite
       : REGLAGES_DEFAUT.dureeValidite,
     sansExpiration: data.sansExpiration === true,
+    services: Array.isArray(data.services) ? data.services.filter((s) => typeof s === 'string') : [],
     afficherAnnee:
       typeof data.afficherAnnee === 'boolean' ? data.afficherAnnee : REGLAGES_DEFAUT.afficherAnnee,
     nomRecteur: typeof data.nomRecteur === 'string' ? data.nomRecteur : REGLAGES_DEFAUT.nomRecteur,

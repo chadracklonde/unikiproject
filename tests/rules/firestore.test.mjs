@@ -820,3 +820,17 @@ test('année d’engagement vide : acceptée sur la fiche et la page publique', 
   const champs = { statut: 'imprimee', carteImprimee: true };
   await assertSucceeds(avecPage(saisie(), modifie('saisie1', champs), { statut: 'imprimee' }));
 });
+
+test('réglages : la liste des services est une liste de taille limitée', async () => {
+  const ref = doc(admin(), 'reglages/general');
+  const bon = { dureeValidite: 12, afficherAnnee: true, nomRecteur: '', adresses: '', siteWeb: 'https://univ-kindu.ac.cd', adresseVerification: 'https://unikiagents.web.app', modifiePar: 'admin1' };
+  await assertSucceeds(setDoc(ref, { ...bon, services: ['Scolarité'], modifieLe: serverTimestamp() }));
+  await assertFails(setDoc(ref, { ...bon, services: 'Scolarité', modifieLe: serverTimestamp() }));
+  await assertFails(setDoc(ref, { ...bon, services: Array(301).fill('x'), modifieLe: serverTimestamp() }));
+});
+
+test('journal : l’export de la liste est noté par l’administrateur seulement', async () => {
+  const entree = (acteur) => ({ acteur, action: 'export_liste', agentId: null, date: serverTimestamp(), detail: 'Excel, 3 fiches' });
+  await assertSucceeds(setDoc(doc(admin(), 'journal/e1'), entree('admin1')));
+  await assertFails(setDoc(doc(saisie(), 'journal/e2'), entree('saisie1')));
+});

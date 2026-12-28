@@ -81,7 +81,7 @@ function elementEntree(entree, noms) {
   const acteur = noms.get(entree.acteur) || (entree.acteur ? `${entree.acteur.slice(0, 8)}…` : '—');
   const fiche = entree.agentId
     ? `<a href="/agents/${encodeURIComponent(entree.agentId)}" data-link>Voir la fiche</a>`
-    : entree.action === 'gestion_utilisateur' ? 'Comptes' : 'Réglages généraux';
+    : entree.action === 'gestion_utilisateur' ? 'Comptes' : entree.action === 'export_liste' ? 'Liste des agents' : 'Réglages généraux';
   return `
     <li class="entree-journal">
       <div class="entree-journal-corps">
