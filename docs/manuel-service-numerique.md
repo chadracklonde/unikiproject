@@ -87,6 +87,6 @@ Le fichier contient des données d'agents : gardez-le en lieu sûr et ne le part
 
 ## Recherche publique
 
-La page d'accueil permet à toute personne de retrouver la fiche publique d'une carte imprimée avec le matricule et le nom (sans postnom ni prénom). Elle affiche les mêmes informations que le code QR. Il n'y a pas de recherche par le nom seul.
+La page d'accueil permet à toute personne de retrouver la fiche publique d'une carte imprimée avec le nom complet (nom, postnom et prénom, dans n'importe quel ordre) ou avec le matricule entier. Elle affiche les mêmes informations que le code QR. Elle ne propose ni suggestion ni liste d'agents ; si des homonymes existent, elle affiche seulement leurs fiches.
 
 Si une carte imprimée reste introuvable : **Réglages**, **Mettre à jour la recherche**.

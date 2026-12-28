@@ -446,13 +446,15 @@ export function fichePublique(fiche, nomRecteur = '', agentId = '') {
 /* Recherche publique                                                  */
 /* ------------------------------------------------------------------ */
 
-// Identifiant d'une entrée de recherche : matricule ET nom de famille, pour
-// qu'on ne puisse ni parcourir la liste ni deviner une fiche avec un seul des deux.
-export async function cleRecherche(matricule, nom) {
-  const m = normaliserMatricule(matricule);
-  const n = normaliserTexte(nom).replace(/[^a-z0-9]+/g, ' ').trim();
-  if (!m || !n) return '';
-  const empreinte = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${m}|${n}`));
+// Identifiant d'une entrée de recherche, par matricule entier ou par nom complet
+// (mots dans n'importe quel ordre). La collection ne peut pas être listée par le
+// public. Le rang distingue les homonymes.
+export async function cleRecherche(type, valeur, rang = 0) {
+  const texte = type === 'matricule'
+    ? normaliserMatricule(valeur)
+    : normaliserTexte(valeur).split(/[^a-z0-9]+/).filter(Boolean).sort().join(' ');
+  if (!texte) return '';
+  const empreinte = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${type}|${texte}|${rang}`));
   return [...new Uint8Array(empreinte)].map((o) => o.toString(16).padStart(2, '0')).join('');
 }
 
