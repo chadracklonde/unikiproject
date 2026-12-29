@@ -560,11 +560,11 @@ service cloud.firestore {
     /* ------------------------------------------------------------------ */
 
     /* ------------------------------------------------------------------ */
-    /* Recherche publique (matricule et nom)                               */
+    /* Recherche publique (matricule ou nom complet)                               */
     /* ------------------------------------------------------------------ */
 
-    // L'identifiant est l'empreinte du matricule et du nom : il faut connaître
-    // les deux. Seules les cartes imprimées y figurent.
+    // L'identifiant est l'empreinte du matricule ou du nom complet : il faut le
+    // connaître en entier. Seules les cartes validées ou imprimées y figurent.
     match /recherche/{cle} {
       allow get: if true;
       allow list: if staff();
@@ -574,8 +574,10 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(['agentId', 'verificationId'])
         && get(/databases/$(database)/documents/agents/$(request.resource.data.agentId))
           .data.verificationId == request.resource.data.verificationId
-        && get(/databases/$(database)/documents/agents/$(request.resource.data.agentId))
-          .data.carteImprimee == true;
+        && (get(/databases/$(database)/documents/agents/$(request.resource.data.agentId))
+          .data.carteImprimee == true
+          || get(/databases/$(database)/documents/agents/$(request.resource.data.agentId))
+          .data.statut == 'validee');
       allow delete: if staff();
     }
 

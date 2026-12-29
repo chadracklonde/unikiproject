@@ -256,7 +256,7 @@ export async function changerStatutCarte({ agentId, nouveauStatut, utilisateur, 
   const journalRef = doc(collection(db, 'journal'));
 
   try {
-    return await runTransaction(db, async (transaction) => {
+    const resultat = await runTransaction(db, async (transaction) => {
       const snap = await transaction.get(agentRef);
       if (!snap.exists()) throw new Error('Fiche introuvable.');
       const actuel = snap.data();
@@ -290,6 +290,8 @@ export async function changerStatutCarte({ agentId, nouveauStatut, utilisateur, 
 
       return { statut: nouveauStatut };
     });
+    majRecherche(agentId).catch(() => {});
+    return resultat;
   } catch (erreur) {
     throw traduireErreur(erreur);
   }

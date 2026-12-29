@@ -862,7 +862,12 @@ test('recherche publique : une fiche par sa clé exacte, jamais de liste', async
   await assertSucceeds(deleteDoc(doc(saisie(), 'recherche/' + CLE)));
 });
 
-test('recherche publique : rien tant que la carte n’est pas imprimée', async () => {
-  await semerCarte();
+test('recherche publique : une carte validée y entre avant son impression', async () => {
+  await semerCarte({ statut: 'validee', carteImprimee: false });
+  await assertSucceeds(setDoc(doc(saisie(), 'recherche/' + 'e'.repeat(64)), { agentId: 'agent-1', verificationId: VERIF_ID }));
+});
+
+test('recherche publique : jamais un brouillon non imprimé', async () => {
+  await semerCarte({ statut: 'brouillon', carteImprimee: false });
   await assertFails(setDoc(doc(saisie(), 'recherche/' + 'e'.repeat(64)), { agentId: 'agent-1', verificationId: VERIF_ID }));
 });

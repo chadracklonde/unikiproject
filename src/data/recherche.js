@@ -1,8 +1,8 @@
 // Recherche publique par matricule ou par nom complet : deux entrées par carte
-// imprimée, qui désignent la page de vérification en cours.
+// validée ou imprimée, qui désignent la page de vérification en cours.
 import { collection, doc, getDoc, getDocs, query, where, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase.js';
-import { cleRecherche, nomComplet } from '../model.js';
+import { cleRecherche, dansRecherche, nomComplet } from '../model.js';
 
 // Nombre d'homonymes que la recherche sait distinguer.
 const RANGS = 5;
@@ -18,11 +18,11 @@ async function cleLibre(type, valeur, agentId) {
   return '';
 }
 
-// Met les entrées d'un agent à jour après un enregistrement ou une impression.
+// Met les entrées d'un agent à jour après un enregistrement, une validation ou une impression.
 export async function majRecherche(agentId) {
   const snap = await getDoc(doc(db, 'agents', agentId));
   const agent = snap.exists() ? snap.data() : null;
-  const cles = agent?.carteImprimee
+  const cles = dansRecherche(agent)
     ? [await cleLibre('matricule', agent.matricule, agentId), await cleLibre('nom', nomComplet(agent), agentId)].filter(Boolean)
     : [];
   const anciennes = await getDocs(query(collection(db, 'recherche'), where('agentId', '==', agentId)));
