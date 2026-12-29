@@ -446,6 +446,11 @@ export function fichePublique(fiche, nomRecteur = '', agentId = '') {
 /* Recherche publique                                                  */
 /* ------------------------------------------------------------------ */
 
+// Cartes que la recherche publique propose : validées ou déjà imprimées.
+export function dansRecherche(agent) {
+  return agent?.carteImprimee === true || agent?.statut === 'validee';
+}
+
 // Identifiant d'une entrée de recherche, par matricule entier ou par nom complet
 // (mots dans n'importe quel ordre). La collection ne peut pas être listée par le
 // public. Le rang distingue les homonymes.
