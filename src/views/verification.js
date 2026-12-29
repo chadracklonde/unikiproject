@@ -11,7 +11,7 @@ import {
   lienAppel,
   lienWhatsApp,
 } from '../model.js';
-import { SIGNATURE_PIED, escapeHtml, formatDateFr, icon } from '../ui.js';
+import { BARRE_LIENS, SIGNATURE_PIED, escapeHtml, formatDateFr, icon } from '../ui.js';
 
 // Un identifiant de vérification est un jeton aléatoire (UUID sans tirets).
 const ID_VALIDE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -108,13 +108,13 @@ export function afficherVerificationPublique(racine, idBrut) {
 function squelette(contenu) {
   return `
     <div class="page-publique">
+      ${BARRE_LIENS}
       <header class="entete-publique">
         <img src="/logo-uniki.png" alt="" width="44" height="52" />
         <div>
           <p class="surtitre">Université de Kindu</p>
           <p class="titre-public">Vérification d’une carte de service</p>
         </div>
-        <a class="bouton bouton-secondaire lien-connexion" href="/" data-link>Accueil</a>
       </header>
       <main id="contenu" class="contenu-public">
         ${contenu}

@@ -1,18 +1,19 @@
 // Accueil sans connexion : présentation et recherche par matricule ou nom complet.
 import { chercherFiches } from '../data/recherche.js';
-import { SIGNATURE_PIED, escapeHtml, icon } from '../ui.js';
+import { BARRE_LIENS, SIGNATURE_PIED, escapeHtml, icon } from '../ui.js';
 
-export function afficherAccueilPublic(racine, naviguer) {
+export function afficherAccueilPublic(racine, naviguer, connecte = false) {
   document.title = 'Vérification des cartes de service — Université de Kindu';
   racine.innerHTML = `
     <div class="page-publique page-accueil">
+      ${BARRE_LIENS}
       <header class="entete-publique">
         <img src="/logo-uniki.png" alt="" width="44" height="52" />
         <div>
           <p class="surtitre">Université de Kindu</p>
           <p class="titre-public">Cartes de service</p>
         </div>
-        <a class="bouton bouton-secondaire lien-connexion" href="/connexion" data-link>Connexion</a>
+        <a class="bouton bouton-secondaire lien-connexion" href="${connecte ? '/' : '/connexion'}" data-link>${connecte ? 'Mon espace' : 'Connexion'}</a>
       </header>
       <main id="contenu" class="contenu-public">
         <div class="accueil-presentation">
