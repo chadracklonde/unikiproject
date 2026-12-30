@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "cd.ac.univkindu.uniki",
+      "sha256_cert_fingerprints": ["2F:85:25:6A:BF:95:E0:31:84:FE:93:B6:8F:F6:F3:60:61:01:0F:0C:FB:B3:3F:7F:05:2A:E4:EC:54:C0:FE:7F"]
+    }
+  }
+]
