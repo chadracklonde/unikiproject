@@ -357,6 +357,13 @@ p {
   letter-spacing: 0.05em;
 }
 
+/* Visible seulement quand le panneau de présentation est masqué. */
+.connexion-base {
+  display: none;
+  margin: 0 0 18px;
+  color: var(--texte-doux);
+}
+
 .carte-connexion h1 {
   margin: 0 0 8px;
   font-size: clamp(27px, 3vw, 32px);
@@ -2721,6 +2728,10 @@ p {
 
   .connexion-marque-mobile {
     display: flex;
+  }
+
+  .connexion-base {
+    display: block;
   }
 
   .navigation-bureau {

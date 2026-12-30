@@ -23,7 +23,7 @@ const ID_VALIDE = /^[A-Za-z0-9_-]{16,64}$/;
  */
 export function afficherVerificationPublique(racine, idBrut) {
   const id = typeof idBrut === 'string' ? idBrut.trim() : '';
-  document.title = 'Vérification d’une carte — UNIKI';
+  document.title = 'Vérification d’une carte — UNIKI Agent';
 
   racine.innerHTML = squelette(etatChargement());
   const conteneur = racine.querySelector('.page-publique');
@@ -37,12 +37,12 @@ export function afficherVerificationPublique(racine, idBrut) {
   };
 
   const introuvable = () => {
-    document.title = 'Carte introuvable — UNIKI';
+    document.title = 'Carte introuvable — UNIKI Agent';
     afficher(etatIntrouvable());
   };
 
   if (!firebaseConfigured || !db) {
-    document.title = 'Vérification indisponible — UNIKI';
+    document.title = 'Vérification indisponible — UNIKI Agent';
     afficher(
       etatErreur(
         'Vérification indisponible',
@@ -74,7 +74,7 @@ export function afficherVerificationPublique(racine, idBrut) {
       if (!actif()) return;
       const reseau =
         erreur?.code === 'unavailable' || erreur?.code === 'deadline-exceeded';
-      document.title = 'Vérification impossible — UNIKI';
+      document.title = 'Vérification impossible — UNIKI Agent';
       afficher(
         etatErreur(
           'Vérification impossible',
@@ -93,7 +93,7 @@ export function afficherVerificationPublique(racine, idBrut) {
     }
 
     const etat = etatPublic(fiche);
-    document.title = `${etat.titre} — UNIKI`;
+    document.title = `${etat.titre} — UNIKI Agent`;
     afficher(htmlFiche(fiche, etat, infos));
     chargerPhotosVisibles(zone);
   };

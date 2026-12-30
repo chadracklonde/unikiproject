@@ -18,6 +18,7 @@ import { vueTestImpression } from './views/test-impression.js';
 import { vueReglages } from './views/reglages.js';
 import { vueServices } from './views/services.js';
 import { afficherAccueilPublic } from './views/accueil-public.js';
+import { afficherAPropos } from './views/a-propos.js';
 import { vueJournal } from './views/journal.js';
 import { vueUtilisateurs } from './views/utilisateurs.js';
 import { vueCompte } from './views/compte.js';
@@ -127,7 +128,8 @@ subscribeAuth((nouvelEtat) => {
     !estRoutePublique(currentPath) &&
     currentPath !== '/connexion' &&
     currentPath !== '/' &&
-    currentPath !== '/accueil'
+    currentPath !== '/accueil' &&
+    currentPath !== '/apropos'
   ) {
     // Ne rediriger qu'une fois l'état d'authentification connu, pour préserver
     // un lien direct (par exemple /agents/… ou /reglages) après rechargement.
@@ -181,6 +183,11 @@ function rendre() {
     return;
   }
 
+  if (currentPath === '/apropos') {
+    afficherAPropos(root);
+    return;
+  }
+
   // L'accueil public reste accessible une fois connecté.
   if (currentPath === '/accueil') {
     afficherAccueilPublic(root, naviguer, Boolean(authState.user));
@@ -209,16 +216,16 @@ function focusTitre() {
 }
 
 function afficherChargement() {
-  document.title = 'Chargement — UNIKI';
+  document.title = 'Chargement — UNIKI Agent';
   root.innerHTML = `
     <div class="demarrage" role="status" aria-live="polite">
       <img src="/logo-uniki.png" alt="" width="56" height="67" />
-      <p>Chargement d’UNIKI…</p>
+      <p>Chargement d’UNIKI Agent…</p>
     </div>`;
 }
 
 function afficherConfigurationManquante() {
-  document.title = 'Configuration requise — UNIKI';
+  document.title = 'Configuration requise — UNIKI Agent';
   root.innerHTML = `
     <main id="contenu" class="page-message">
       <div class="panneau panneau-message">
@@ -238,7 +245,7 @@ function afficherConfigurationManquante() {
 /* ------------------------------------------------------------------ */
 
 function afficherConnexion() {
-  document.title = 'Connexion — UNIKI';
+  document.title = 'Connexion — UNIKI Agent';
   connexionEnCours = false;
   const notice = authState.notice
     ? `<div class="alerte alerte-avertissement" role="alert">${icon('alert')}<p>${escapeHtml(authState.notice)}</p></div>`
@@ -247,18 +254,18 @@ function afficherConnexion() {
   root.innerHTML = `
     ${BARRE_LIENS}
     <main id="contenu" class="page-connexion">
-      <section class="connexion-presentation" aria-label="Présentation d’UNIKI">
+      <section class="connexion-presentation" aria-label="Présentation d’UNIKI Agent">
         <div class="presentation-interieur">
           <div class="presentation-marque">
             <img src="/logo-uniki.png" alt="Logo de l’Université de Kindu" width="64" height="76" />
             <div>
               <p class="surtitre-clair">Université de Kindu</p>
-              <p class="titre-marque">UNIKI</p>
+              <p class="titre-marque">UNIKI Agent</p>
             </div>
           </div>
           <div class="presentation-texte">
-            <p class="presentation-accroche">Les cartes de service, simplement.</p>
-            <p class="presentation-detail">Enregistrez les agents, produisez leurs cartes avec code QR et permettez à chacun de vérifier leur authenticité.</p>
+            <p class="presentation-accroche">Base de données des agents de l’Université de Kindu.</p>
+            <p class="presentation-detail">Elle sert aussi à sortir leurs cartes de service avec code QR, que chacun peut vérifier.</p>
           </div>
           <ul class="presentation-liste">
             <li>${icon('agents')}<span>Fiches des agents et photos</span></li>
@@ -275,9 +282,11 @@ function afficherConnexion() {
             <img src="/logo-uniki.png" alt="" width="44" height="52" />
             <div>
               <p class="surtitre">Université de Kindu</p>
-              <p class="titre-marque-mobile">UNIKI</p>
+              <p class="titre-marque-mobile">UNIKI Agent</p>
             </div>
           </div>
+
+          <p class="connexion-base">Base de données des agents de l’Université de Kindu</p>
 
           <p class="surtitre">Espace du personnel</p>
           <h1 id="titre-connexion" tabindex="-1">Connexion</h1>
@@ -346,7 +355,7 @@ function afficherConnexion() {
 
   brancherFormulaireConnexion();
   if (authState.notice) {
-    document.title = 'Connexion — UNIKI';
+    document.title = 'Connexion — UNIKI Agent';
   }
 }
 
@@ -479,18 +488,18 @@ function afficherApplication() {
   const page = resoudrePage(role, nomUtilisateur);
   const flash = consumeFlash();
 
-  document.title = `${page.titre} — UNIKI`;
+  document.title = `${page.titre} — UNIKI Agent`;
 
   root.innerHTML = `
     <div class="coque-application">
       ${BARRE_LIENS.replace('>Accueil<', '>Accueil public<')}
       <header class="entete">
         <div class="entete-contenu">
-          <a class="marque" href="/" data-link aria-label="UNIKI, retour à l’accueil">
+          <a class="marque" href="/" data-link aria-label="UNIKI Agent, retour à l’accueil">
             <img src="/logo-uniki.png" alt="" width="36" height="43" />
             <span class="marque-texte">
-              <strong>UNIKI</strong>
-              <span>Cartes de service</span>
+              <strong>UNIKI Agent</strong>
+              <span>Université de Kindu</span>
             </span>
           </a>
 

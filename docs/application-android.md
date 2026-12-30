@@ -1,4 +1,4 @@
-# Application Android
+# Application Android UNIKI Agent
 
 Le dossier `android/` produit un APK qui affiche https://unikiagents.web.app en plein écran (Trusted Web Activity). Les changements du site arrivent dans l'application sans nouvel APK. Sans Internet, la recherche et les fiches ne marchent pas.
 
