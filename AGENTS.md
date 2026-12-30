@@ -15,8 +15,9 @@ Référence : docs/cahier-des-charges.md, docs/maquette-carte-officiel.png, docs
 - Impression : Evolis Primacy, CR80 85,6 × 54 mm, recto puis verso (deux travaux d'impression), agent par agent (public/carte.html).
 
 ## Données
-- `agents/{id}` (privé) : nom, dateNaissance, adresse, fonction, grade, service, categorie, matricule, numeroCarte, anneeEngagement, emailPro, consentementEmail, dateDelivrance, dateExpiration, verificationId.
+- `agents/{id}` (privé) : nom, dateNaissance, adresse, avenue, numero, quartier, commune, ville, fonction, grade, service, categorie, matricule, numeroCarte, anneeEngagement, emailPro, consentementEmail, dateDelivrance, dateExpiration, verificationId.
 - `verifications/{verificationId}` (public, lecture par identifiant seulement) : agentId, photoUrl, nom, matricule, fonction, grade, service, categorie, numeroCarte, anneeAcademique, anneeEngagement, emailPro (si accord), dateDelivrance, dateExpiration, statut, nomRecteur. JAMAIS adresse ni date de naissance.
+- Adresse : les cinq cases sont facultatives dans la base (fiches anciennes et versions antérieures). `adresse` est la ligne de la carte (avenue, numéro, quartier), composée par `adresseCarte` (src/model.js) ; les cases ne valent que si elles redonnent cette ligne (`adresseDetaillee`). Jamais dans `verifications`, la recherche ni le journal.
 - `reglages/general` : dureeValidite, afficherAnnee, nomRecteur, adresses, siteWeb, adresseVerification, sansExpiration, services (liste proposée dans la fiche, saisie libre possible).
 - `recherche/{empreinte du matricule ou du nom complet, avec un rang pour les homonymes}` (lecture publique par clé exacte, sans liste) : agentId, verificationId. Cartes validées ou imprimées seulement.
 - `modifications/{agentId}` (privé) : correction en attente d'une carte déjà imprimée ; approuvée par l'administrateur, appliquée à la confirmation de l'impression.

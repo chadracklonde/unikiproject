@@ -19,6 +19,12 @@ UNIKI Agent est la base de données des agents de l’Université de Kindu. Elle
 3. **Imprimer le recto**. Attendez que la carte sorte, puis répondez à la question **« La carte est-elle bien sortie de l'imprimante ? »**. Si rien n'est sorti, répondez **Non** : rien n'est enregistré.
 4. Retournez la carte dans le bac, puis **Imprimer le verso**.
 
+L'adresse se saisit en cinq cases : avenue, numéro de la maison (facultatif), quartier, commune, ville (déjà remplie avec « Kindu »). La carte porte l'avenue, le numéro et le quartier, par exemple « Av. Lumumba n° 12, Q. Basoko ». La commune et la ville restent dans la base et dans les exports.
+
+Les fiches saisies avant ce changement gardent leur adresse en un seul texte. La fiche la montre au-dessus des cases. Si vous laissez les cases vides, rien ne change. Si vous en remplissez une, remplissez aussi l'avenue, le quartier, la commune et la ville. Sur une carte déjà imprimée, ce changement suit la règle des corrections.
+
+L'e-mail professionnel est facultatif. La case d'accord n'apparaît que lorsqu'un e-mail est saisi.
+
 Pendant la saisie d’une fiche, le recto de la carte s’affiche à côté du formulaire (en dessous sur téléphone).
 
 Avant d'imprimer, **Aperçu** montre en grand la face choisie ; on peut lancer l'impression depuis cette fenêtre.
@@ -53,7 +59,7 @@ Photo, nom, matricule, fonction, grade, service, catégorie, numéro de carte, a
 | Message ou situation | Que faire |
 |---|---|
 | « La fiche a été modifiée pendant l'impression. Réimprimez. » | Détruisez la carte sortie, puis relancez l'impression. |
-| « Un texte dépasse de la carte » | Raccourcissez la fiche (fonction, grade, adresse). |
+| « Un texte dépasse de la carte » | Raccourcissez la fiche (fonction, grade, avenue ou quartier). |
 | « Il manque : signature / sceau » | L'administrateur l'importe dans Réglages. |
 | « Ce matricule est déjà utilisé » | Cherchez la fiche existante ; une modification en attente réserve aussi son matricule. |
 | « La carte est sortie, mais elle n’a pas pu être enregistrée » | Gardez la page ouverte, rétablissez la connexion, **Réessayer l’enregistrement**. Sinon, détruisez la carte sortie. |

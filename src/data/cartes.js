@@ -206,7 +206,10 @@ export async function confirmerImpression({
         transaction.update(ancienneRef, { statut: 'imprimee', nomRecteur: recteur });
       } else {
         const champs = approuvee
-          ? Object.fromEntries(CHAMPS_MODIFIABLES.map((champ) => [champ, approuvee[champ]]))
+          // Une modification faite avec une version antérieure n’a pas toutes les cases.
+          ? Object.fromEntries(
+            CHAMPS_MODIFIABLES.filter((champ) => champ in approuvee).map((champ) => [champ, approuvee[champ]])
+          )
           : {};
         transaction.update(refs.agentRef, {
           ...champs,

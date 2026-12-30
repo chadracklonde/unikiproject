@@ -583,7 +583,7 @@ function valeurLisible(champ, valeur) {
   if (champ.startsWith('date')) return formatDateFr(valeur);
   if (champ === 'categorie') return CATEGORIE_LABELS[valeur] || valeur;
   if (typeof valeur === 'boolean') return valeur ? 'Oui' : 'Non';
-  return valeur === '' ? '(vide)' : String(valeur);
+  return valeur === '' || valeur === undefined ? '(vide)' : String(valeur);
 }
 
 function htmlModification({ agent, modification, estAdmin }) {

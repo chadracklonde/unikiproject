@@ -63,12 +63,31 @@ service cloud.firestore {
       return nouveau == ancien || (chef && transitionAdmin(ancien, nouveau));
     }
 
-    // Champs qu'une correction peut changer (miroir de CHAMPS_MODIFIABLES).
-    function champs() {
+    // Champs toujours présents dans une fiche et une correction.
+    function champsRequis() {
       return ['nom', 'postnom', 'prenom', 'dateNaissance', 'adresse', 'fonction', 'grade',
         'service', 'categorie', 'matricule', 'anneeEngagement', 'emailPro', 'consentementEmail',
         'consentementPhoto', 'consentementDonnees', 'dateDelivrance', 'dateExpiration',
         'anneeAcademique', 'photoChemin', 'photoOriginalChemin'];
+    }
+
+    // Cases de l'adresse : facultatives, absentes des fiches anciennes et des
+    // écritures d'une version antérieure de l'application.
+    function champsAdresse() {
+      return ['avenue', 'numero', 'quartier', 'commune', 'ville'];
+    }
+
+    // Champs qu'une correction peut changer (miroir de CHAMPS_MODIFIABLES).
+    function champs() {
+      return champsRequis().concat(champsAdresse());
+    }
+
+    // La correction est recopiée telle quelle. Seule exception : une version
+    // antérieure ne connaît pas les cases de l'adresse et les laisse inchangées.
+    function recopie(apres, correction, avant) {
+      return !apres.diff(correction).affectedKeys().hasAny(champsRequis())
+        && (!apres.diff(correction).affectedKeys().hasAny(champsAdresse())
+          || !apres.diff(avant).affectedKeys().hasAny(champsAdresse()));
     }
 
     // Remplacement d'une carte perdue : l'administrateur crée une nouvelle
@@ -100,6 +119,14 @@ service cloud.firestore {
         && d.photoOriginalChemin.matches('^originaux/' + id + '/[A-Za-z0-9]+[.]jpg$');
     }
 
+    // Une seule expression pour les cinq cases (le calcul est limité) : une ligne
+    // par case, chacune bornée ; une valeur qui n'est pas un texte est refusée.
+    function casesAdresseValides(d) {
+      return (d.get('avenue', '') + '\n' + d.get('numero', '') + '\n' + d.get('quartier', '')
+          + '\n' + d.get('commune', '') + '\n' + d.get('ville', ''))
+        .matches('[^\n]{0,80}\n[^\n]{0,20}\n[^\n]{0,60}\n[^\n]{0,60}\n[^\n]{0,60}');
+    }
+
     // Ce que l’agent sait de lui-même : commun à la fiche et à la pré-inscription.
     function personneValide(d) {
       return estTexte(d.nom, 2, 60)
@@ -107,6 +134,7 @@ service cloud.firestore {
         && estTexte(d.prenom, 2, 60)
         && estDate(d.dateNaissance)
         && estTexte(d.adresse, 2, 200)
+        && casesAdresseValides(d)
         && estTexte(d.fonction, 2, 80)
         && estTexte(d.grade, 2, 80)
         && estTexte(d['service'], 2, 100)
@@ -133,9 +161,9 @@ service cloud.firestore {
     // champsSurs : les champs sont inchangés ou recopiés d'une modification déjà
     // validée par ces règles (réimpression), inutile de les recalculer.
     function ficheValide(id, d, champsSurs) {
-      let cles = champs().concat(['numeroCarte', 'statut', 'verificationId', 'carteImprimee',
+      let cles = champsRequis().concat(['numeroCarte', 'statut', 'verificationId', 'carteImprimee',
         'creePar', 'creeLe', 'modifiePar', 'modifieLe']);
-      return d.keys().hasOnly(cles)
+      return d.keys().hasOnly(cles.concat(champsAdresse()))
         && d.keys().hasAll(cles)
         && (champsSurs || champsValides(id, d))
         && estTexte(d.numeroCarte, 5, 40)
@@ -146,6 +174,21 @@ service cloud.firestore {
         && d.creeLe is timestamp
         && estTexte(d.modifiePar, 1, 80)
         && d.modifieLe is timestamp;
+    }
+
+    // Remplacement : les champs viennent de la fiche, ou de la correction déjà
+    // contrôlée par ces règles. Seules les nouvelles dates restent à vérifier.
+    function champsRepris(id, ancien, d) {
+      let source = exists(cheminModification(id)) ? get(cheminModification(id)).data : ancien;
+      return !d.diff(source).affectedKeys().hasAny(['nom', 'postnom', 'prenom', 'dateNaissance',
+          'adresse', 'fonction', 'grade', 'service', 'categorie', 'matricule', 'anneeEngagement',
+          'emailPro', 'consentementEmail', 'consentementPhoto', 'consentementDonnees',
+          'photoChemin', 'photoOriginalChemin'])
+        && (!d.diff(source).affectedKeys().hasAny(champsAdresse())
+          || !d.diff(ancien).affectedKeys().hasAny(champsAdresse()))
+        && estDate(d.dateDelivrance)
+        && (d.dateExpiration == '' || estDate(d.dateExpiration))
+        && estTexte(d.anneeAcademique, 7, 9);
     }
 
     function pagePublique(code) {
@@ -195,7 +238,8 @@ service cloud.firestore {
     function modificationAppliquee(id, nouveau) {
       return get(cheminModification(id)).data.approuvee == true
         && !existsAfter(cheminModification(id))
-        && !nouveau.diff(get(cheminModification(id)).data).affectedKeys().hasAny(champs());
+        && recopie(nouveau, get(cheminModification(id)).data,
+          get(/databases/$(database)/documents/agents/$(id)).data);
     }
 
     function estReimpression(ancien, nouveau) {
@@ -234,7 +278,12 @@ service cloud.firestore {
         && request.resource.data.modifieLe == request.time;
       allow update: if staff()
         && ficheValide(id, request.resource.data,
-          estReimpression(resource.data, request.resource.data))
+          estReimpression(resource.data, request.resource.data)
+          // Changement de statut seul (validation, impression, suspension).
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+            ['statut', 'carteImprimee', 'modifiePar', 'modifieLe'])
+          || (resource.data.statut == 'perdue' && request.resource.data.statut == 'validee'
+            && champsRepris(id, resource.data, request.resource.data)))
         && request.resource.data.creePar == resource.data.creePar
         && request.resource.data.creeLe == resource.data.creeLe
         && request.resource.data.modifiePar == request.auth.uid
@@ -250,8 +299,8 @@ service cloud.firestore {
     /* ------------------------------------------------------------------ */
 
     function modificationValide(id, d) {
-      let cles = champs().concat(['approuvee', 'modifiePar', 'modifieLe']);
-      return d.keys().hasOnly(cles)
+      let cles = champsRequis().concat(['approuvee', 'modifiePar', 'modifieLe']);
+      return d.keys().hasOnly(cles.concat(champsAdresse()))
         && d.keys().hasAll(cles)
         && champsValides(id, d)
         && d.approuvee is bool
@@ -267,7 +316,7 @@ service cloud.firestore {
       let agent = /databases/$(database)/documents/agents/$(id);
       return resource.data.approuvee == true
         && getAfter(agent).data.verificationId != get(agent).data.verificationId
-        && !getAfter(agent).data.diff(resource.data).affectedKeys().hasAny(champs());
+        && recopie(getAfter(agent).data, resource.data, get(agent).data);
     }
 
     match /modifications/{id} {
@@ -489,7 +538,7 @@ service cloud.firestore {
         'service', 'categorie', 'matricule', 'anneeEngagement', 'emailPro', 'consentementEmail',
         'consentement', 'avecPhoto', 'jeton', 'cleNom', 'code', 'envoyeLe'];
       return ouvertAvec(d.code)
-        && d.keys().hasOnly(cles)
+        && d.keys().hasOnly(cles.concat(champsAdresse()))
         && d.keys().hasAll(cles)
         && personneValide(d)
         && d.matricule.matches('^[A-Z0-9][A-Z0-9._/ -]{0,28}[A-Z0-9._/-]$')
