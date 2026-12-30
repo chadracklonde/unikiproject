@@ -1,4 +1,5 @@
 // Page publique /ma-fiche : l’agent pré-remplit sa fiche et reçoit un code QR.
+import { ajusterApercus, ajusterCartes, preparerApercuPublic } from '../card.js';
 import { envoyer } from '../data/preinscriptions.js';
 import { CATEGORIES, CATEGORIE_LABELS, validerPreinscription } from '../model.js';
 import { cadreInitial, chargerImageFichier, exporterPhoto } from '../photo.js';
@@ -71,6 +72,11 @@ function gabarit() {
             <div id="photo-apercu" class="apercu-photo" hidden></div>
             <button type="button" class="bouton bouton-secondaire" id="retirer-photo" hidden>Retirer la photo</button>
           </section>
+          <section class="bloc-formulaire apercu-carte-public" aria-labelledby="titre-apercu">
+            <h2 id="titre-apercu">Aperçu de la carte</h2>
+            <div class="carte-scene" role="group" aria-label="Recto de la carte, spécimen"></div>
+            <p class="aide">Aperçu sans valeur. Le numéro, la signature et le code QR sont ajoutés par le service numérique.</p>
+          </section>
           <section class="bloc-formulaire">
             ${caseACocher({ id: 'consentement', label: 'Je consens à l’utilisation de mes données et de ma photo pour ma carte de service et la page de vérification, consultable avec le code QR ou avec mon matricule ou mon nom.' })}
           </section>
@@ -130,8 +136,36 @@ export function afficherMaFiche(racine) {
   let photo = null;
   let choix = {};
 
+  const scene = formulaire.querySelector('.apercu-carte-public .carte-scene');
+  let urlPhoto = '';
+  let demande = 0;
+  const lireSaisie = () =>
+    Object.fromEntries(
+      [...formulaire.querySelectorAll('input[id]:not([type=file]), select[id]')].map((c) => [
+        c.id,
+        c.type === 'checkbox' ? c.checked : c.value,
+      ])
+    );
+  const dessiner = async () => {
+    const numero = ++demande;
+    const jour = new Date().toISOString().slice(0, 10);
+    const carte = await preparerApercuPublic(lireSaisie(), urlPhoto, jour);
+    if (numero !== demande || !scene.isConnected) return;
+    scene.innerHTML = carte.recto;
+    ajusterCartes(scene.parentElement);
+    ajusterApercus(scene.parentElement);
+  };
+  const montrerPhoto = (fichier) => {
+    if (urlPhoto) URL.revokeObjectURL(urlPhoto);
+    urlPhoto = fichier ? URL.createObjectURL(fichier) : '';
+    dessiner();
+  };
+  formulaire.addEventListener('input', dessiner);
+  dessiner();
+
   const effacerPhoto = () => {
     photo = null;
+    montrerPhoto(null);
     element('photo').value = '';
     apercu.hidden = retirer.hidden = true;
     apercu.innerHTML = '';
@@ -150,7 +184,8 @@ export function afficherMaFiche(racine) {
       const choisie = original.size <= TAILLE_PHOTO ? original : publique;
       if (choisie.size > TAILLE_PHOTO) throw new Error('Cette photo est trop lourde. Choisissez-en une autre.');
       photo = new Uint8Array(await choisie.arrayBuffer());
-      apercu.innerHTML = `<img src="${URL.createObjectURL(choisie)}" alt="Votre photo" />`;
+      montrerPhoto(choisie);
+      apercu.innerHTML = `<img src="${urlPhoto}" alt="Votre photo" />`;
       apercu.hidden = retirer.hidden = false;
     } catch (echec) {
       effacerPhoto();
@@ -183,12 +218,7 @@ export function afficherMaFiche(racine) {
 
   async function soumettre() {
     message.hidden = question.hidden = true;
-    const brut = Object.fromEntries(
-      [...formulaire.querySelectorAll('input[id]:not([type=file]), select[id]')].map((c) => [
-        c.id,
-        c.type === 'checkbox' ? c.checked : c.value,
-      ])
-    );
+    const brut = lireSaisie();
     const { erreurs, valeurs } = validerPreinscription(brut);
     if (!brut.code.trim()) erreurs.code = 'Saisissez le code d’accès.';
     for (const zone of formulaire.querySelectorAll('.message-erreur')) champErreur(zone.id.replace(/-erreur$/, ''), '');

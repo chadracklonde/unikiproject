@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { genererQrSvg, preparerCarte } from '../src/card.js';
+import { genererQrSvg, preparerApercuPublic, preparerCarte } from '../src/card.js';
 import { imagesManquantes } from '../src/model.js';
 
 const AGENT = {
@@ -125,4 +125,20 @@ test('images manquantes selon le choix', () => {
   assert.deepEqual(imagesManquantes({ ...SIGNATURE, mode: 'une', combinee: '' }), [
     'image signée et cachetée',
   ]);
+});
+
+test('aperçu public : spécimen, sans numéro, signature ni code valable', async () => {
+  const carte = await preparerApercuPublic(
+    { ...AGENT, matricule: ' mat-009 ', anneeAcademique: undefined },
+    'blob:photo-essai',
+    '2026-12-30'
+  );
+  assert.ok(carte.recto.includes('SPÉCIMEN'));
+  assert.ok(carte.recto.includes('Carte de service N° —'));
+  assert.equal(carte.recto.includes(AGENT.numeroCarte), false);
+  assert.ok(carte.recto.includes('MAT-009'));
+  assert.ok(carte.recto.includes('blob:photo-essai'));
+  assert.ok(carte.recto.includes('Année académique 2026-2027'));
+  assert.equal(carte.recto.includes('data:image'), false);
+  assert.match(carte.url, /\/v\/apercu$/);
 });

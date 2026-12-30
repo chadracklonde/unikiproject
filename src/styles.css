@@ -3054,6 +3054,8 @@ a.compte-nom { color: inherit; }
 .page-ma-fiche .contenu-public, .page-ma-fiche main { min-width: 0; }
 .page-ma-fiche input[type="file"] { width: 100%; min-width: 0; }
 .page-ma-fiche .apercu-photo { margin: 12px 0; }
+.apercu-carte-public > .aide { margin: 12px 0 0; }
+.apercu-carte-public .carte-specimen { right: auto; bottom: auto; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-24deg); background: transparent; border-width: 5px; font-size: 72px; padding: 0 24px; opacity: 0.45; pointer-events: none; }
 .question-envoi { flex-direction: column; align-items: stretch; }
 .preinscription-bandeau { display: block; }
 .resultat-qr { text-align: center; }

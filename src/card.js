@@ -39,6 +39,23 @@ export async function preparerCarte(agent, reglages, { specimen = false, signatu
   };
 }
 
+/**
+ * Recto montré à l’agent sur la page publique de pré-inscription : une capture
+ * d’écran ne doit pas passer pour une carte (ni numéro, ni signature, code
+ * qui ne mène à aucune fiche).
+ */
+export function preparerApercuPublic(saisie, photoUrl, jour) {
+  const agent = {
+    ...saisie,
+    matricule: String(saisie.matricule || '').trim().toUpperCase(),
+    numeroCarte: '—',
+    anneeAcademique: anneeAcademique(jour),
+    verificationId: 'apercu',
+    photoUrl,
+  };
+  return preparerCarte(agent, null, { specimen: true });
+}
+
 // Seules des images intégrées sont dessinées (le SVG sert à la page de test).
 const IMAGE_INTEGREE = /^data:image\/(png|svg\+xml)[;,]/;
 
