@@ -42,7 +42,11 @@ const DOCS = {
   'reglages/general': { nomRecteur: 'Prof. SPECIMEN' },
   'infosPubliques/general': { siteWeb: 'x' },
   'signature/recteur': { mode: 'deux' },
-  'utilisateurs/u1': { nom: 'paul', role: 'saisie', actif: true }
+  'utilisateurs/u1': { nom: 'paul', role: 'saisie', actif: true },
+  'reglages/preinscription': { ouverte: true, code: 'SPEC-2026' },
+  'preinscriptions/p1': { nom: 'SPECIMEN', envoyeLe: le },
+  'photosPreinscription/p1': { donnees: Bytes.fromUint8Array(new Uint8Array([255, 216, 7])) },
+  'marques/p1': { preinscription: 'p1' }
 };
 
 test('sauvegarde complète par l’administrateur, puis restauration à l’identique', async () => {

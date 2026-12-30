@@ -100,9 +100,9 @@ service cloud.firestore {
         && d.photoOriginalChemin.matches('^originaux/' + id + '/[A-Za-z0-9]+[.]jpg$');
     }
 
-    function champsValides(id, d) {
-      return photoDeAgent(id, d)
-        && estTexte(d.nom, 2, 60)
+    // Ce que l’agent sait de lui-même : commun à la fiche et à la pré-inscription.
+    function personneValide(d) {
+      return estTexte(d.nom, 2, 60)
         && d.postnom is string && d.postnom.size() <= 60
         && estTexte(d.prenom, 2, 60)
         && estDate(d.dateNaissance)
@@ -117,9 +117,14 @@ service cloud.firestore {
         && d.emailPro is string && d.emailPro.size() <= 120
         && (d.emailPro == '' ? true : estEmail(d.emailPro))
         && d.consentementEmail is bool
+        && (d.consentementEmail == false || estEmail(d.emailPro));
+    }
+
+    function champsValides(id, d) {
+      return photoDeAgent(id, d)
+        && personneValide(d)
         && d.consentementPhoto is bool
         && d.consentementDonnees is bool
-        && (d.consentementEmail == false || estEmail(d.emailPro))
         && estDate(d.dateDelivrance)
         && (d.dateExpiration == '' || estDate(d.dateExpiration))
         && estTexte(d.anneeAcademique, 7, 9);
@@ -412,6 +417,153 @@ service cloud.firestore {
       allow create, update: if admin() && reglagesValides(request.resource.data);
       allow update: if staff() && ajoutDeServices(request.resource.data, resource.data);
       allow delete: if false;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Pré-inscription par les agents (sans compte, avec le code d’accès)  */
+    /* ------------------------------------------------------------------ */
+
+    function cheminPreinscription() {
+      return /databases/$(database)/documents/reglages/preinscription;
+    }
+
+    function ouvertAvec(code) {
+      return code is string
+        && exists(cheminPreinscription())
+        && get(cheminPreinscription()).data.ouverte == true
+        && get(cheminPreinscription()).data.code == code;
+    }
+
+    match /reglages/preinscription {
+      allow get: if staff();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['ouverte', 'code', 'modifiePar', 'modifieLe'])
+        && request.resource.data.keys().hasAll(['ouverte', 'code', 'modifiePar', 'modifieLe'])
+        && request.resource.data.ouverte is bool
+        && request.resource.data.code is string
+        && request.resource.data.code.matches('^[A-Z0-9-]{8,20}$')
+        && request.resource.data.modifiePar == request.auth.uid
+        && request.resource.data.modifieLe == request.time;
+    }
+
+    // Contrôles avant l’envoi : ces documents n’existent pas. La lecture réussit
+    // si le code est bon (et, pour « libres », si le matricule n’est pas déjà
+    // dans la base). Sans le code, on n’apprend rien sur la base.
+    match /acces/{code} {
+      allow get: if ouvertAvec(code);
+
+      match /libres/{cle} {
+        allow get: if ouvertAvec(code)
+          && !exists(/databases/$(database)/documents/matricules/$(cle));
+      }
+    }
+
+    function pre(id) {
+      return /databases/$(database)/documents/preinscriptions/$(id);
+    }
+
+    function marque(cle) {
+      return /databases/$(database)/documents/marques/$(cle);
+    }
+
+    function photoPre(id) {
+      return /databases/$(database)/documents/photosPreinscription/$(id);
+    }
+
+    // Miroir de cleNomNaissance (src/model.js).
+    function simplifier(v) {
+      return v.replace('[ÀÂÄàâä]', 'A').replace('[Çç]', 'C').replace('[ÉÈÊËéèêë]', 'E')
+        .replace('[ÎÏîï]', 'I').replace('[ÔÖôö]', 'O').replace('[ÙÛÜùûü]', 'U')
+        .upper().replace('[^A-Z0-9]', '');
+    }
+
+    function cleNomDe(d) {
+      return hashing.sha256(simplifier(d.nom) + '|' + simplifier(d.postnom) + '|'
+        + simplifier(d.prenom) + '|' + d.dateNaissance).toHexString().lower();
+    }
+
+    // L’identifiant est l’empreinte du matricule : une seule fiche par matricule,
+    // et aucune pour un matricule déjà verrouillé dans la base.
+    function envoiValide(id, d) {
+      let cles = ['nom', 'postnom', 'prenom', 'dateNaissance', 'adresse', 'fonction', 'grade',
+        'service', 'categorie', 'matricule', 'anneeEngagement', 'emailPro', 'consentementEmail',
+        'consentement', 'avecPhoto', 'jeton', 'cleNom', 'code', 'envoyeLe'];
+      return ouvertAvec(d.code)
+        && d.keys().hasOnly(cles)
+        && d.keys().hasAll(cles)
+        && personneValide(d)
+        && d.matricule.matches('^[A-Z0-9][A-Z0-9._/ -]{0,28}[A-Z0-9._/-]$')
+        && !d.matricule.matches('.*  .*')
+        && id == hashing.sha256(d.matricule).toHexString().lower()
+        && !exists(/databases/$(database)/documents/matricules/$(id))
+        && d.consentement == true
+        && d.jeton is string && d.jeton.matches('^[a-f0-9]{32}$')
+        && d.cleNom == cleNomDe(d)
+        && d.envoyeLe == request.time
+        && d.avecPhoto is bool
+        && existsAfter(photoPre(id)) == d.avecPhoto
+        && getAfter(marque(id)).data.preinscription == id
+        && getAfter(marque(d.cleNom)).data.preinscription == id;
+    }
+
+    // Vrai pour la fiche écrite dans ce même lot (donc contrôlée avec le code).
+    function envoyeeMaintenant(id) {
+      return existsAfter(pre(id)) && getAfter(pre(id)).data.envoyeLe == request.time;
+    }
+
+    // Même nom et même date de naissance : la nouvelle fiche prend la place.
+    function remplacee(id) {
+      let cle = resource.data.cleNom;
+      let nouvelle = getAfter(marque(cle)).data.preinscription;
+      return get(marque(cle)).data.preinscription == id
+        && nouvelle != id
+        && envoyeeMaintenant(nouvelle)
+        && getAfter(pre(nouvelle)).data.cleNom == cle;
+    }
+
+    match /preinscriptions/{id} {
+      allow read: if staff();
+      allow create: if envoiValide(id, request.resource.data);
+      // Modification par l’agent : même date de naissance, nouveau code QR.
+      allow update: if envoiValide(id, request.resource.data)
+        && request.resource.data.dateNaissance == resource.data.dateNaissance
+        && request.resource.data.jeton != resource.data.jeton;
+      allow delete: if staff() || remplacee(id);
+    }
+
+    match /photosPreinscription/{id} {
+      allow read: if staff();
+      allow create, update: if envoyeeMaintenant(id)
+        && request.resource.data.keys().hasOnly(['donnees'])
+        && request.resource.data.donnees is bytes
+        && request.resource.data.donnees.size() > 0
+        && request.resource.data.donnees.size() <= 250 * 1024;
+      allow delete: if staff() || !existsAfter(pre(id))
+        || getAfter(pre(id)).data.avecPhoto == false;
+    }
+
+    // Repères des doublons : lecture par clé exacte, sans donnée personnelle.
+    // La clé est l’empreinte du matricule, ou celle du nom et de la date.
+    function marqueLibre(cle, ancienne) {
+      return !existsAfter(pre(ancienne))
+        || (cle != ancienne && getAfter(pre(ancienne)).data.cleNom != cle);
+    }
+
+    function marqueValide(cle, d) {
+      return d.keys().hasOnly(['preinscription'])
+        && d.preinscription is string
+        && envoyeeMaintenant(d.preinscription)
+        && (cle == d.preinscription || getAfter(pre(d.preinscription)).data.cleNom == cle);
+    }
+
+    match /marques/{cle} {
+      allow get: if true;
+      allow list: if staff();
+      allow create: if marqueValide(cle, request.resource.data);
+      allow update: if marqueValide(cle, request.resource.data)
+        && (resource.data.preinscription == request.resource.data.preinscription
+          || marqueLibre(cle, resource.data.preinscription));
+      allow delete: if staff() || !existsAfter(pre(resource.data.preinscription));
     }
 
     /* ------------------------------------------------------------------ */

@@ -22,6 +22,10 @@ Référence : docs/cahier-des-charges.md, docs/maquette-carte-officiel.png, docs
 - `modifications/{agentId}` (privé) : correction en attente d'une carte déjà imprimée ; approuvée par l'administrateur, appliquée à la confirmation de l'impression.
 - `signature/recteur` (privé) : images de la signature et du sceau.
 - `journal/{id}` : acteur, action, agentId, date, detail. Ajout seulement.
+- `preinscriptions/{empreinte du matricule}` (privé, personnel) : fiche remplie par l'agent sans compte (`/ma-fiche`), avec jeton du code QR (`/p/<jeton>`), cleNom, code d'accès utilisé, envoyeLe. Écriture publique seulement avec le bon code ; effacée après l'enregistrement de la fiche d'agent. Photo dans `photosPreinscription/{même id}`.
+- `marques/{clé}` (lecture publique par clé exacte, sans liste) : repères des doublons, clé = empreinte du matricule ou du nom et de la date de naissance, contenu = identifiant de la pré-inscription.
+- `reglages/preinscription` (personnel en lecture, administrateur en écriture) : ouverte, code. `acces/{code}` et `acces/{code}/libres/{clé}` ne contiennent rien : leur lecture dit si le code est bon et si le matricule est absent de la base.
+- La clé du nom est calculée dans `cleNomNaissance` (src/model.js) et dans `cleNomDe` (firestore.rules) : modifier les deux ensemble.
 - Chaque réimpression du recto crée un nouveau code QR ; la page publique doit refléter la fiche (voir `firestore.rules`).
 
 ## À confirmer avant impression réelle

@@ -33,6 +33,11 @@ export function afficherAccueilPublic(racine, naviguer, connecte = false) {
           </form>
           <div id="recherche-resultats" aria-live="polite"></div>
         </section>
+        <section class="panneau">
+          <h2>Vous êtes agent de l’Université ?</h2>
+          <p>Avec le code d’accès du service numérique, remplissez vous-même votre fiche avant de passer au guichet.</p>
+          <a class="bouton bouton-secondaire" href="/ma-fiche" data-link>Remplir ma fiche</a>
+        </section>
         <h2 class="accueil-intertitre">Comment vérifier une carte</h2>
         <div class="accueil-moyens">
           <section class="panneau">

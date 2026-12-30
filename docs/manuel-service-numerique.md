@@ -94,3 +94,32 @@ La page d'accueil permet à toute personne de retrouver la fiche publique d'une 
 Une carte validée apparaît comme valide même avant son impression.
 
 Si une carte validée ou imprimée reste introuvable : **Réglages**, **Mettre à jour la recherche**.
+
+## Pré-inscription des agents
+
+Chaque agent peut remplir sa fiche sur son téléphone avant de venir au guichet. Il n'a pas besoin de compte.
+
+### Ouvrir la pré-inscription (administrateur)
+
+Dans **Réglages**, partie **Pré-inscription des agents** : cochez **Pré-inscription ouverte**, gardez le code proposé ou appuyez sur **Générer un code**, puis **Enregistrer la pré-inscription**. Donnez aux agents l'adresse du site suivie de `/ma-fiche` et ce code. Changez le code s'il a trop circulé. Décochez la case pour fermer.
+
+### Ce que fait l'agent
+
+Il ouvre `/ma-fiche` (bouton **Remplir ma fiche** de l'accueil), saisit le code et ses informations, ajoute s'il veut une photo sur fond blanc, coche son accord et valide. Il reçoit un code QR qu'il peut partager ou enregistrer.
+
+Pour corriger, il remplit de nouveau le formulaire avec le même matricule et la même date de naissance, puis confirme. Seul le dernier code QR reste valable.
+
+### Au guichet
+
+Ouvrez **Guichet**. Appuyez sur **Scanner un code QR**, ou cherchez par matricule ou par nom. Si la caméra ne marche pas, la recherche suffit.
+
+La fiche s'ouvre déjà remplie. Vérifiez la pièce d'identité, les informations et la photo (le cadrage est automatique : reprenez la photo si le visage est coupé ou le fond sombre). Lisez l'avertissement s'il signale un matricule proche ou un nom proche. Enregistrez : la fiche devient un brouillon et la pré-inscription est effacée. La validation et l'impression se font comme d'habitude.
+
+**Supprimer cette pré-inscription** sert aux envois en double ou faux.
+
+### Messages que l'agent peut recevoir
+
+- Code refusé : le code est faux ou la pré-inscription est fermée.
+- Matricule déjà dans la base : sa fiche existe, il passe au guichet.
+- Fiche déjà remplie : il peut la remplacer. Si la date de naissance ne correspond pas, corrigez au guichet.
+- Même nom et même date de naissance avec un autre matricule : il peut remplacer l'ancienne fiche. S'il s'agit vraiment d'une autre personne, saisissez sa fiche au guichet.
