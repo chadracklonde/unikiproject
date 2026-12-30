@@ -5,6 +5,7 @@ import { escapeHtml, icon } from '../ui.js';
 import { monterBlocSignature } from './reglages-signature.js';
 import { monterBlocSauvegarde } from './reglages-sauvegarde.js';
 import { monterBlocRecherche } from './reglages-recherche.js';
+import { monterBlocPreinscription } from './reglages-preinscription.js';
 
 export function vueReglages() {
   return {
@@ -40,6 +41,9 @@ async function monter() {
 
   racine.innerHTML = gabarit(reglages);
   brancher(racine, reglages);
+  const preinscription = document.createElement('div');
+  racine.appendChild(preinscription);
+  monterBlocPreinscription(preinscription);
   monterBlocSignature(racine);
   const sauvegarde = document.createElement('div');
   racine.appendChild(sauvegarde);

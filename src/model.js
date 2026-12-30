@@ -568,3 +568,90 @@ export function validerReglages(brut = {}) {
 
   return { valide: Object.keys(erreurs).length === 0, erreurs, valeurs };
 }
+
+/* ------------------------------------------------------------------ */
+/* Pré-inscription par les agents                                      */
+/* ------------------------------------------------------------------ */
+
+// Mêmes contrôles que la fiche, sans ce que seul le guichet saisit.
+export function validerPreinscription(brut = {}, options) {
+  const { erreurs, valeurs } = validerFiche(
+    { ...brut, dateDelivrance: '2000-01-01', consentementPhoto: true, consentementDonnees: true },
+    options
+  );
+  delete valeurs.dateDelivrance;
+  delete valeurs.consentementPhoto;
+  delete valeurs.consentementDonnees;
+  valeurs.consentement = Boolean(brut.consentement);
+  if (!valeurs.consentement) erreurs.consentement = 'Cochez cette case pour envoyer votre fiche.';
+  return { valide: Object.keys(erreurs).length === 0, erreurs, valeurs };
+}
+
+// Marque « même nom et même date de naissance ». Les règles Firestore refont ce
+// calcul : toute modification ici doit y être reportée (fonction cleNomDe).
+const SANS_ACCENT = [
+  [/[ÀÂÄàâä]/g, 'A'], [/[Çç]/g, 'C'], [/[ÉÈÊËéèêë]/g, 'E'], [/[ÎÏîï]/g, 'I'],
+  [/[ÔÖôö]/g, 'O'], [/[ÙÛÜùûü]/g, 'U'],
+];
+
+function simplifier(valeur) {
+  const texte = SANS_ACCENT.reduce((t, [motif, lettre]) => t.replace(motif, lettre), String(valeur ?? ''));
+  return texte.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+export async function cleNomNaissance({ nom, postnom, prenom, dateNaissance }) {
+  const texte = [simplifier(nom), simplifier(postnom), simplifier(prenom), dateNaissance].join('|');
+  const empreinte = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texte));
+  return [...new Uint8Array(empreinte)].map((o) => o.toString(16).padStart(2, '0')).join('');
+}
+
+export const normaliserCode = (code) => String(code ?? '').replace(/\s+/g, '').toUpperCase();
+export const codeAccesValide = (code) => /^[A-Z0-9-]{8,20}$/.test(code);
+
+// Sans les signes qui se confondent à la lecture (0/O, 1/I/L).
+export function nouveauCode() {
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const tirage = crypto.getRandomValues(new Uint8Array(8));
+  const signes = [...tirage].map((n) => alphabet[n % alphabet.length]).join('');
+  return `${signes.slice(0, 4)}-${signes.slice(4)}`;
+}
+
+// Jeton d’un code QR de pré-inscription, ou chaîne vide. L’adresse lue n’est
+// jamais suivie.
+export function jetonDepuisTexte(texte) {
+  return /\/p\/([a-f0-9]{32})$/.exec(String(texte ?? '').trim())?.[1] || '';
+}
+
+// Nombre de signes à changer pour passer d’un texte à l’autre.
+function distance(a, b) {
+  let ligne = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const suivante = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      suivante[j] = Math.min(ligne[j] + 1, suivante[j - 1] + 1, ligne[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    ligne = suivante;
+  }
+  return ligne[b.length];
+}
+
+const motsDuNom = (p) => normaliserTexte(nomComplet(p)).split(/[^a-z0-9]+/).filter(Boolean).sort().join(' ');
+
+// Fiches qui ressemblent à une pré-inscription, à vérifier par le guichet.
+export function alertesDoublons(pre, agents = [], preinscriptions = []) {
+  const nom = motsDuNom(pre);
+  const matricule = normaliserMatricule(pre.matricule);
+  const comparer = (source) => (autre) => {
+    const ecart = distance(matricule, normaliserMatricule(autre.matricule));
+    const motif =
+      ecart === 0 ? 'même matricule'
+      : distance(nom, motsDuNom(autre)) <= 2 ? 'nom proche'
+      : ecart === 1 ? 'matricule proche'
+      : '';
+    return motif ? [{ source, motif, id: autre.id, nom: nomComplet(autre), matricule: autre.matricule }] : [];
+  };
+  return [
+    ...agents.flatMap(comparer('agent')),
+    ...preinscriptions.filter((p) => p.id !== pre.id).flatMap(comparer('preinscription')),
+  ];
+}

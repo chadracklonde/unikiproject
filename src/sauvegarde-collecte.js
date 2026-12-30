@@ -3,10 +3,14 @@ import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { refPhoto } from './model.js';
 import { enTexte } from './sauvegarde-format.js';
 
-const COLLECTIONS = ['agents', 'modifications', 'matricules', 'journal', 'utilisateurs'];
+const COLLECTIONS = [
+  'agents', 'modifications', 'matricules', 'journal', 'utilisateurs',
+  'preinscriptions', 'photosPreinscription', 'marques',
+];
 const DOCUMENTS = [
   'compteurs/cartes',
   'reglages/general',
+  'reglages/preinscription',
   'infosPubliques/general',
   'signature/recteur',
 ];

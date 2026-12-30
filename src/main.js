@@ -22,6 +22,8 @@ import { afficherAPropos } from './views/a-propos.js';
 import { vueJournal } from './views/journal.js';
 import { vueUtilisateurs } from './views/utilisateurs.js';
 import { vueCompte } from './views/compte.js';
+import { vueJeton, vuePreinscriptions } from './views/preinscriptions.js';
+import { afficherMaFiche, afficherPresentation } from './views/ma-fiche.js';
 import { afficherVerificationPublique } from './views/verification.js';
 import { viderFeuilleImpression } from './card.js';
 
@@ -30,6 +32,7 @@ const root = document.querySelector('#app');
 const NAVIGATION = [
   { path: '/', label: 'Accueil', icone: 'dashboard', roles: ['admin', 'saisie'] },
   { path: '/agents', label: 'Agents', icone: 'agents', roles: ['admin', 'saisie'] },
+  { path: '/preinscriptions', label: 'Guichet', icone: 'qr', roles: ['admin', 'saisie'] },
   { path: '/utilisateurs', label: 'Utilisateurs', icone: 'agents', roles: ['admin'] },
   { path: '/journal', label: 'Journal', icone: 'journal', roles: ['admin'] },
   { path: '/reglages', label: 'Réglages', icone: 'reglages', roles: ['admin', 'saisie'] }
@@ -48,6 +51,9 @@ function normaliserChemin(pathname) {
 function estRoutePublique(chemin) {
   return chemin === '/v' || chemin.startsWith('/v/');
 }
+
+// Adresse du code QR de pré-inscription.
+const jetonDuChemin = (chemin) => /^\/p\/([a-f0-9]{32})$/.exec(chemin)?.[1] || '';
 
 function naviguer(chemin, { remplacer = false } = {}) {
   const cible = normaliserChemin(chemin);
@@ -126,6 +132,8 @@ subscribeAuth((nouvelEtat) => {
   } else if (
     authState.ready &&
     !estRoutePublique(currentPath) &&
+    !currentPath.startsWith('/p/') &&
+    currentPath !== '/ma-fiche' &&
     currentPath !== '/connexion' &&
     currentPath !== '/' &&
     currentPath !== '/accueil' &&
@@ -178,6 +186,11 @@ function rendre() {
     return;
   }
 
+  if (currentPath === '/ma-fiche') {
+    afficherMaFiche(root);
+    return;
+  }
+
   if (!authState.ready) {
     afficherChargement();
     return;
@@ -195,6 +208,10 @@ function rendre() {
   }
 
   if (!authState.user) {
+    if (currentPath.startsWith('/p/')) {
+      afficherPresentation(root);
+      return;
+    }
     if (currentPath === '/') {
       afficherAccueilPublic(root, naviguer);
       return;
@@ -570,6 +587,10 @@ function resoudrePage(role, nomUtilisateur) {
     if (segments.length === 1) return vueFormulaireAgent({ id });
     return pageIntrouvable();
   }
+  if (jetonDuChemin(currentPath)) return vueJeton(jetonDuChemin(currentPath));
+  if (currentPath === '/preinscriptions') return vuePreinscriptions();
+  const pre = /^\/preinscriptions\/([a-f0-9]{64})$/.exec(currentPath);
+  if (pre) return vueFormulaireAgent({ preinscriptionId: pre[1] });
   if (currentPath === '/compte') return vueCompte();
   if (currentPath === '/utilisateurs') {
     if (role !== 'admin') return pageAccesRefuse();

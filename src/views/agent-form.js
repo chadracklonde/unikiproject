@@ -1,13 +1,17 @@
 import { getAuthState } from '../auth.js';
 import { effacerBrouillon, garderBrouillon, lireBrouillon } from '../brouillon.js';
-import { chargerAgent, enregistrerFiche } from '../data/agents.js';
+import { chargerAgent, enregistrerFiche, listerAgents } from '../data/agents.js';
 import { chargerModification } from '../data/modifications.js';
+import {
+  chargerPhotoPreinscription, chargerPreinscription, listerPreinscriptions, supprimer,
+} from '../data/preinscriptions.js';
 import { chargerReglages } from '../data/reglages.js';
 import { setFlash } from '../flash.js';
 import {
   CATEGORIES,
   CATEGORIE_LABELS,
   STATUTS_MODIFIABLES,
+  alertesDoublons,
   expirationCarte,
   anneeAcademique,
   dateIsoAujourdHui,
@@ -30,7 +34,8 @@ import {
 import { escapeHtml, formatDateFr, icon } from '../ui.js';
 import { brancherApercuDirect, gabaritApercuDirect } from './apercu-direct.js';
 
-export function vueFormulaireAgent({ id = null } = {}) {
+// « preinscriptionId » : nouvelle fiche déjà remplie par l’agent.
+export function vueFormulaireAgent({ id = null, preinscriptionId = null } = {}) {
   const estCreation = !id;
   return {
     titre: estCreation ? 'Nouvelle fiche agent' : 'Modifier la fiche agent',
@@ -38,11 +43,11 @@ export function vueFormulaireAgent({ id = null } = {}) {
       <section class="page page-formulaire">
         <div class="chargement-liste" role="status">Chargement du formulaire…</div>
       </section>`,
-    monter: () => monterFormulaire({ id, estCreation }),
+    monter: () => monterFormulaire({ id, estCreation, preinscriptionId }),
   };
 }
 
-async function monterFormulaire({ id, estCreation }) {
+async function monterFormulaire({ id, estCreation, preinscriptionId }) {
   const racine = document.querySelector('.page-formulaire');
   if (!racine) return;
 
@@ -95,6 +100,27 @@ async function monterFormulaire({ id, estCreation }) {
     return;
   }
 
+  let preinscription = null;
+  if (preinscriptionId) {
+    try {
+      preinscription = await preparerPreinscription(preinscriptionId);
+    } catch {
+      preinscription = null;
+    }
+    if (!document.body.contains(racine)) return;
+    if (!preinscription) {
+      racine.innerHTML = `
+        <a class="retour" href="/preinscriptions" data-link>${icon('arrowLeft')} Pré-inscriptions</a>
+        <div class="panneau panneau-vide">
+          <span class="pastille-icone pastille-grande">${icon('alert')}</span>
+          <h1 id="titre-page" tabindex="-1">Pré-inscription introuvable</h1>
+          <p>Elle a déjà été enregistrée, remplacée ou supprimée, ou la connexion manque.</p>
+          <a class="bouton bouton-secondaire" href="/preinscriptions" data-link>Retour à la liste</a>
+        </div>`;
+      return;
+    }
+  }
+
   // Le formulaire reprend la correction en attente, s’il y en a une.
   construireFormulaire({
     racine,
@@ -106,7 +132,38 @@ async function monterFormulaire({ id, estCreation }) {
     reglages,
     estCreation,
     estAdmin,
+    preinscription,
   });
+}
+
+async function preparerPreinscription(id) {
+  const pre = await chargerPreinscription(id);
+  if (!pre) return null;
+  const [agents, autres, photo] = await Promise.all([
+    listerAgents().catch(() => null),
+    listerPreinscriptions().catch(() => []),
+    pre.avecPhoto ? chargerPhotoPreinscription(id).catch(() => null) : null,
+  ]);
+  return { pre, photo, alertes: alertesDoublons(pre, agents || [], autres), agentsLus: Boolean(agents) };
+}
+
+function gabaritAlertes({ pre, alertes, agentsLus, photo }) {
+  const lien = (a) =>
+    `<a href="/${a.source === 'agent' ? 'agents' : 'preinscriptions'}/${encodeURIComponent(a.id)}" data-link>${escapeHtml(a.nom)} (${escapeHtml(a.matricule)})</a>`;
+  return `
+    <div class="alerte alerte-avertissement preinscription-bandeau" role="status">
+      <p>Fiche remplie par l’agent. Vérifiez son identité et ses informations avant d’enregistrer.</p>
+      ${pre.avecPhoto && !photo ? '<p>Sa photo n’a pas pu être lue : prenez-en une.</p>' : ''}
+      ${agentsLus ? '' : '<p>La recherche de doublons n’a pas pu être faite.</p>'}
+      ${
+        alertes.length
+          ? `<p>À vérifier avant d’enregistrer :</p><ul>${alertes
+              .map((a) => `<li>${escapeHtml(a.motif)} : ${lien(a)}${a.source === 'agent' ? ', déjà dans la base' : ', autre pré-inscription'}</li>`)
+              .join('')}</ul>`
+          : ''
+      }
+      <button type="button" class="bouton bouton-secondaire" data-supprimer-pre>Supprimer cette pré-inscription</button>
+    </div>`;
 }
 
 function messageErreurChargement(erreur) {
@@ -128,7 +185,7 @@ function attrsHtml(attrs = {}) {
     .join(' ');
 }
 
-function champSaisie({
+export function champSaisie({
   id,
   label,
   valeur = '',
@@ -158,7 +215,7 @@ function champSaisie({
     </div>`;
 }
 
-function champSelect({ id, label, valeur, options, requis = true, pleine = false }) {
+export function champSelect({ id, label, valeur, options, requis = true, pleine = false }) {
   return `
     <div class="champ${pleine ? ' champ-plein' : ''}">
       <label for="${id}">
@@ -176,7 +233,7 @@ function champSelect({ id, label, valeur, options, requis = true, pleine = false
     </div>`;
 }
 
-function caseACocher({ id, label, checked = false, aide = '' }) {
+export function caseACocher({ id, label, checked = false, aide = '' }) {
   return `
     <div class="champ-case">
       <label class="case-label" for="${id}">
@@ -188,26 +245,28 @@ function caseACocher({ id, label, checked = false, aide = '' }) {
     </div>`;
 }
 
-function gabaritFormulaire({ agent, reglages, estCreation, estAdmin }) {
+function gabaritFormulaire({ agent, reglages, estCreation, estAdmin, saisie }) {
   const aujourdHui = dateIsoAujourdHui();
   const anneeMax = new Date().getFullYear() + 1;
+  // Fiche existante, ou pré-inscription remplie par l’agent.
+  const source = agent || saisie;
   const valeurs = {
-    nom: agent?.nom || '',
-    postnom: agent?.postnom || '',
-    prenom: agent?.prenom || '',
-    dateNaissance: agent?.dateNaissance || '',
-    adresse: agent?.adresse || '',
-    fonction: agent?.fonction || '',
-    grade: agent?.grade || '',
-    service: agent?.service || '',
-    categorie: agent?.categorie || '',
-    matricule: agent?.matricule || '',
-    anneeEngagement: agent?.anneeEngagement ?? '',
-    emailPro: agent?.emailPro || '',
-    consentementEmail: Boolean(agent?.consentementEmail),
-    dateDelivrance: agent?.dateDelivrance || aujourdHui,
-    consentementPhoto: Boolean(agent?.consentementPhoto),
-    consentementDonnees: Boolean(agent?.consentementDonnees),
+    nom: source?.nom || '',
+    postnom: source?.postnom || '',
+    prenom: source?.prenom || '',
+    dateNaissance: source?.dateNaissance || '',
+    adresse: source?.adresse || '',
+    fonction: source?.fonction || '',
+    grade: source?.grade || '',
+    service: source?.service || '',
+    categorie: source?.categorie || '',
+    matricule: source?.matricule || '',
+    anneeEngagement: source?.anneeEngagement ?? '',
+    emailPro: source?.emailPro || '',
+    consentementEmail: Boolean(source?.consentementEmail),
+    dateDelivrance: source?.dateDelivrance || aujourdHui,
+    consentementPhoto: Boolean(source?.consentementPhoto ?? saisie?.consentement),
+    consentementDonnees: Boolean(source?.consentementDonnees ?? saisie?.consentement),
   };
 
   const statutActuel = agent?.statut || 'brouillon';
@@ -215,7 +274,7 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin }) {
     statutActuel === 'brouillon' ? 'brouillon' : STATUTS_MODIFIABLES.includes(statutActuel) ? 'valide' : statutActuel;
 
   return `
-    <a class="retour" href="/agents" data-link>${icon('arrowLeft')} Fiches des agents</a>
+    <a class="retour" href="${saisie ? '/preinscriptions' : '/agents'}" data-link>${icon('arrowLeft')} ${saisie ? 'Pré-inscriptions' : 'Fiches des agents'}</a>
     <header class="entete-page${estCreation ? '' : ' entete-page-actions'}">
       <div>
         <p class="surtitre">${estCreation ? 'Nouvelle fiche' : 'Modification'}</p>
@@ -468,7 +527,7 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin }) {
         <button type="submit" id="bouton-enregistrer" class="bouton bouton-principal">
           ${estCreation ? 'Enregistrer la fiche' : 'Enregistrer les modifications'}
         </button>
-        <a class="bouton bouton-secondaire" href="/agents" data-link>Annuler</a>
+        <a class="bouton bouton-secondaire" href="${saisie ? '/preinscriptions' : '/agents'}" data-link>Annuler</a>
       </div>
     </form>`;
 }
@@ -508,8 +567,9 @@ function brancherListeService(racine, services) {
 /* Montage et interactions                                             */
 /* ------------------------------------------------------------------ */
 
-function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }) {
-  racine.innerHTML = gabaritFormulaire({ agent, reglages, estCreation, estAdmin });
+function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin, preinscription }) {
+  const saisie = preinscription?.pre;
+  racine.innerHTML = gabaritFormulaire({ agent, reglages, estCreation, estAdmin, saisie });
   racine.classList.add('avec-apercu');
   const majListeService = brancherListeService(racine, reglages.services || []);
   racine.querySelector('#formulaire-agent').insertAdjacentHTML('afterend', gabaritApercuDirect());
@@ -518,6 +578,22 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
   const erreurGlobale = racine.querySelector('#erreur-formulaire');
   const boutonEnregistrer = racine.querySelector('#bouton-enregistrer');
   const champDelivrance = racine.querySelector('#dateDelivrance');
+  if (preinscription) {
+    erreurGlobale.insertAdjacentHTML('beforebegin', gabaritAlertes(preinscription));
+    racine.querySelector('[data-supprimer-pre]').addEventListener('click', async (evenement) => {
+      if (!window.confirm('Supprimer définitivement cette pré-inscription ?')) return;
+      evenement.target.disabled = true;
+      try {
+        await supprimer(saisie);
+        setFlash('Pré-inscription supprimée.', 'succes');
+        window.dispatchEvent(new CustomEvent('uniki:naviguer', { detail: { chemin: '/preinscriptions', remplacer: true } }));
+      } catch {
+        evenement.target.disabled = false;
+        erreurGlobale.textContent = 'La suppression a échoué. Vérifiez la connexion puis réessayez.';
+        erreurGlobale.hidden = false;
+      }
+    });
+  }
   const apercuExpiration = racine.querySelector('#apercu-expiration');
   const apercuAnnee = racine.querySelector('#apercu-annee');
 
@@ -611,7 +687,8 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
   let redessiner = () => {};
 
   // Nouvelle fiche : la saisie est gardée tant qu’elle n’est pas enregistrée.
-  const uid = getAuthState().user?.uid;
+  // Une pré-inscription ne touche pas au brouillon de saisie.
+  const uid = saisie ? null : getAuthState().user?.uid;
   const garder = () => {
     if (estCreation && uid) garderBrouillon(localStorage, uid, lireValeurs());
   };
@@ -855,6 +932,21 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
   let enregistrementEnCours = false;
 
   redessiner = brancherApercuDirect(racine, reglages, ficheSaisie);
+  // Photo envoyée par l’agent : déjà au format, reprise comme une nouvelle photo.
+  if (preinscription?.photo) {
+    (async () => {
+      try {
+        const image = await chargerImageFichier(preinscription.photo);
+        const exportee = await exporterPhoto(image, cadreInitial(image, 350, 450), 350, 450);
+        if (!formulaire.isConnected || photoNouvelle) return;
+        photoNouvelle = exportee;
+        afficherApercu();
+        photoEtat.textContent = 'Photo envoyée par l’agent. Reprenez-en une si le fond n’est pas blanc.';
+      } catch {
+        photoEtat.textContent = 'La photo envoyée est illisible : prenez-en une.';
+      }
+    })();
+  }
   formulaire.addEventListener('input', redessiner);
   formulaire.addEventListener('change', redessiner);
 
@@ -907,7 +999,9 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
         ficheLe: agent?.modifieLe,
         modificationLe: agent?.modificationLe,
       });
-      if (estCreation) effacerBrouillon(localStorage, utilisateur.uid);
+      if (estCreation && !saisie) effacerBrouillon(localStorage, utilisateur.uid);
+      let restee = false;
+      if (saisie) await supprimer(saisie).catch(() => { restee = true; });
 
       let message = estCreation
         ? `Fiche enregistrée : ${nomComplet(resultat.valeurs)} (carte n° ${enregistrement.numeroCarte}). Statut : brouillon.`
@@ -919,6 +1013,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin }
       } else if (!estCreation && !estAdmin && agent.statut === 'validee') {
         message = 'Modifications enregistrées. La carte repasse en « Brouillon » : elle doit être revalidée.';
       }
+      if (restee) message += ' La pré-inscription n’a pas pu être effacée : supprimez-la depuis le guichet.';
       setFlash(message, 'succes');
       window.dispatchEvent(
         new CustomEvent('uniki:naviguer', {
