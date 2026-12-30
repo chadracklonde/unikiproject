@@ -258,6 +258,35 @@ export async function matriculeKey(matricule) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Adresse personnelle                                                 */
+/* ------------------------------------------------------------------ */
+
+// Cases saisies. « adresse » reste la ligne portée par la carte.
+export const CHAMPS_ADRESSE = ['avenue', 'numero', 'quartier', 'commune', 'ville'];
+export const VILLE_DEFAUT = 'Kindu';
+
+// Type de voie ou de quartier déjà écrit par la personne : on ne le double pas.
+const VOIE = /^(av|ave|avenue|bd|bld|blvd|boulevard|rue|route|chauss[ée]e|place|all[ée]e)(?!\p{L})/iu;
+const QUARTIER = /^(q|qt|qtier|quartier)(?!\p{L})/iu;
+const NUMERO = /^(?:num[ée]ro|n[°ºo]\.?)\s*(?=\d)/i;
+
+export function adresseCarte({ avenue, numero, quartier } = {}) {
+  const voie = nettoyer(avenue);
+  const parcelle = nettoyer(numero).replace(NUMERO, '');
+  const lieu = nettoyer(quartier);
+  return [
+    [voie && (VOIE.test(voie) ? voie : `Av. ${voie}`), parcelle && `n° ${parcelle}`].filter(Boolean).join(' '),
+    lieu && (QUARTIER.test(lieu) ? lieu : `Q. ${lieu}`),
+  ].filter(Boolean).join(', ');
+}
+
+// Vrai si les cases correspondent à la ligne enregistrée. Une version
+// antérieure de l’application peut changer « adresse » sans toucher aux cases.
+export function adresseDetaillee(fiche) {
+  return Boolean(fiche?.avenue) && adresseCarte(fiche) === fiche.adresse;
+}
+
+/* ------------------------------------------------------------------ */
 /* Validation de la fiche agent                                        */
 /* ------------------------------------------------------------------ */
 
@@ -271,6 +300,7 @@ export function validerFiche(brut = {}, { aujourdHui = dateIsoAujourdHui() } = {
     prenom: nettoyer(brut.prenom),
     dateNaissance: String(brut.dateNaissance ?? '').trim(),
     adresse: nettoyer(brut.adresse),
+    ...Object.fromEntries(CHAMPS_ADRESSE.map((champ) => [champ, nettoyer(brut[champ])])),
     fonction: nettoyer(brut.fonction),
     grade: nettoyer(brut.grade),
     service: nettoyer(brut.service),
@@ -302,8 +332,27 @@ export function validerFiche(brut = {}, { aujourdHui = dateIsoAujourdHui() } = {
   } else if (valeurs.dateNaissance < '1900-01-01') {
     erreurs.dateNaissance = 'Vérifiez la date de naissance.';
   }
-  if (valeurs.adresse.length < 2 || valeurs.adresse.length > 200) {
-    erreurs.adresse = 'Indiquez l’adresse (2 à 200 caractères).';
+  // Fiche ancienne : « adresse » n’est fournie que si la fiche n’a pas encore les
+  // cases. Elle est gardée tant qu’aucune case n’est remplie.
+  const garderAncienne = Boolean(valeurs.adresse)
+    && !valeurs.avenue && !valeurs.numero && !valeurs.quartier && !valeurs.commune
+    && (!valeurs.ville || valeurs.ville === VILLE_DEFAUT);
+  if (garderAncienne) {
+    valeurs.ville = '';
+    if (valeurs.adresse.length < 2 || valeurs.adresse.length > 200) {
+      erreurs.adresse = 'Indiquez l’adresse (2 à 200 caractères).';
+    }
+  } else {
+    for (const [champ, quoi, max] of [
+      ['avenue', 'l’avenue', 80], ['quartier', 'le quartier', 60],
+      ['commune', 'la commune', 60], ['ville', 'la ville', 60],
+    ]) {
+      if (valeurs[champ].length < 2 || valeurs[champ].length > max) {
+        erreurs[champ] = `Indiquez ${quoi} (2 à ${max} caractères).`;
+      }
+    }
+    if (valeurs.numero.length > 20) erreurs.numero = 'Le numéro ne doit pas dépasser 20 caractères.';
+    valeurs.adresse = adresseCarte(valeurs);
   }
   if (valeurs.fonction.length < 2 || valeurs.fonction.length > 80) {
     erreurs.fonction = 'Indiquez la fonction (2 à 80 caractères).';
@@ -356,7 +405,12 @@ const LIBELLES_CHAMPS = {
   postnom: 'Postnom',
   prenom: 'Prénom',
   dateNaissance: 'Date de naissance',
-  adresse: 'Adresse',
+  adresse: 'Adresse sur la carte',
+  avenue: 'Avenue',
+  numero: 'Numéro de parcelle',
+  quartier: 'Quartier',
+  commune: 'Commune',
+  ville: 'Ville',
   fonction: 'Fonction',
   grade: 'Grade',
   service: 'Service',
@@ -399,8 +453,10 @@ export function fusionner(agent, modification) {
 
 export function differences(agent, modification) {
   const apres = fusionner(agent, modification);
+  // Une case d’adresse absente d’une fiche ancienne vaut une case vide.
+  const valeur = (fiche, champ) => fiche[champ] ?? (CHAMPS_ADRESSE.includes(champ) ? '' : undefined);
   return CHAMPS_MODIFIABLES.filter(
-    (champ) => LIBELLES_CHAMPS[champ] && agent[champ] !== apres[champ]
+    (champ) => LIBELLES_CHAMPS[champ] && valeur(agent, champ) !== valeur(apres, champ)
   ).map((champ) => ({
     champ,
     libelle: LIBELLES_CHAMPS[champ],

@@ -11,6 +11,10 @@ import {
   CATEGORIES,
   CATEGORIE_LABELS,
   STATUTS_MODIFIABLES,
+  CHAMPS_ADRESSE,
+  VILLE_DEFAUT,
+  adresseCarte,
+  adresseDetaillee,
   alertesDoublons,
   expirationCarte,
   anneeAcademique,
@@ -215,6 +219,42 @@ export function champSaisie({
     </div>`;
 }
 
+// Les cinq cases de l’adresse, communes au guichet et à la pré-inscription.
+export function champsAdresse(valeurs = {}) {
+  const champ = (id, label, maxlength, requis = true) => champSaisie({
+    id, label, requis, valeur: valeurs[id] ?? '', attrs: { autocomplete: 'off', maxlength },
+  });
+  return [
+    champ('avenue', 'Avenue', 80),
+    champ('numero', 'Numéro de la maison', 20, false),
+    champ('quartier', 'Quartier', 60),
+    champ('commune', 'Commune', 60),
+    champ('ville', 'Ville', 60),
+  ].join('');
+}
+
+// La case d’accord n’est montrée que s’il y a un e-mail ; champ vidé, elle se décoche.
+export function brancherAccordEmail(formulaire) {
+  const email = formulaire.querySelector('#emailPro');
+  const zone = formulaire.querySelector('[data-accord-email]');
+  const suivre = () => {
+    zone.hidden = !email.value.trim();
+    if (zone.hidden) zone.querySelector('input').checked = false;
+  };
+  email.addEventListener('input', suivre);
+  email.addEventListener('change', suivre);
+  suivre();
+  return suivre;
+}
+
+// Fiche ancienne : son adresse en un seul texte, à recopier dans les cases.
+const noteAncienneAdresse = (adresse, gardee) => `
+  <div class="alerte alerte-avertissement" role="note" data-ancienne-adresse>
+    <p>Adresse enregistrée : <strong>${escapeHtml(adresse)}</strong>.<br>${gardee
+      ? 'Elle reste sur la carte tant que les cases ci-dessous sont vides. Pour la détailler, recopiez-la dans les cases.'
+      : 'Recopiez-la dans les cases ci-dessous.'}</p>
+  </div>`;
+
 export function champSelect({ id, label, valeur, options, requis = true, pleine = false }) {
   return `
     <div class="champ${pleine ? ' champ-plein' : ''}">
@@ -250,12 +290,16 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin, saisie }) {
   const anneeMax = new Date().getFullYear() + 1;
   // Fiche existante, ou pré-inscription remplie par l’agent.
   const source = agent || saisie;
+  const detaillee = adresseDetaillee(source);
+  // Adresse sans les cases : elle est gardée tant qu’on ne les remplit pas.
+  const ancienne = !detaillee && source?.adresse ? source.adresse : '';
   const valeurs = {
     nom: source?.nom || '',
     postnom: source?.postnom || '',
     prenom: source?.prenom || '',
     dateNaissance: source?.dateNaissance || '',
-    adresse: source?.adresse || '',
+    ...Object.fromEntries(CHAMPS_ADRESSE.map((champ) => [champ, detaillee ? source[champ] || '' : ''])),
+    ville: detaillee ? source.ville : VILLE_DEFAUT,
     fonction: source?.fonction || '',
     grade: source?.grade || '',
     service: source?.service || '',
@@ -324,15 +368,17 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin, saisie }) {
             requis: true,
             attrs: { max: aujourdHui, min: '1900-01-01' },
           })}
-          ${champSaisie({
-            id: 'adresse',
-            label: 'Adresse personnelle',
-            valeur: valeurs.adresse,
-            requis: true,
-            plein: true,
-            aide: 'Cette adresse reste privée : elle n’apparaît jamais sur la carte ni sur la page publique de vérification.',
-            attrs: { autocomplete: 'off', maxlength: 200 },
-          })}
+        </div>
+      </section>
+
+      <section class="bloc-formulaire" aria-labelledby="titre-adresse">
+        <h2 id="titre-adresse">Adresse personnelle</h2>
+        <p class="aide">La carte porte l’avenue, le numéro et le quartier. L’adresse n’apparaît jamais sur la page publique de vérification.</p>
+        ${ancienne ? noteAncienneAdresse(ancienne, true) : ''}
+        <input type="hidden" id="adresse" value="${escapeHtml(ancienne)}" />
+        <p id="adresse-erreur" class="message-erreur" role="alert" hidden></p>
+        <div class="grille-champs">
+          ${champsAdresse(valeurs)}
         </div>
       </section>
 
@@ -401,7 +447,7 @@ function gabaritFormulaire({ agent, reglages, estCreation, estAdmin, saisie }) {
             plein: true,
             attrs: { autocomplete: 'off', inputmode: 'email', maxlength: 120, placeholder: 'prenom.nom@univ-kindu.ac.cd' },
           })}
-          <div class="champ-plein">
+          <div class="champ-plein" data-accord-email>
             ${caseACocher({
               id: 'consentementEmail',
               label: 'L’agent accepte que son e-mail professionnel apparaisse sur la page publique de vérification.',
@@ -662,6 +708,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin, 
     'prenom',
     'dateNaissance',
     'adresse',
+    ...CHAMPS_ADRESSE,
     'fonction',
     'grade',
     'service',
@@ -685,6 +732,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin, 
   };
 
   let redessiner = () => {};
+  let majAccordEmail = () => {};
 
   // Nouvelle fiche : la saisie est gardée tant qu’elle n’est pas enregistrée.
   // Une pré-inscription ne touche pas au brouillon de saisie.
@@ -696,7 +744,11 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin, 
   if (repris) {
     for (const id of champsTexte) {
       const champ = formulaire.querySelector(`#${id}`);
-      if (champ && repris[id]) champ.value = repris[id];
+      if (champ && id !== 'adresse' && repris[id]) champ.value = repris[id];
+    }
+    // Brouillon gardé par une version antérieure : adresse en un seul texte.
+    if (repris.adresse && !repris.avenue && !formulaire.querySelector('[data-ancienne-adresse]')) {
+      formulaire.querySelector('#adresse').insertAdjacentHTML('beforebegin', noteAncienneAdresse(repris.adresse, false));
     }
     for (const id of champsCase) {
       const champ = formulaire.querySelector(`#${id}`);
@@ -713,6 +765,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin, 
       effacerBrouillon(localStorage, uid);
       formulaire.reset();
       formulaire.querySelector('[data-brouillon]').remove();
+      majAccordEmail();
       majApercuCarte();
       majListeService();
       redessiner();
@@ -721,6 +774,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin, 
   formulaire.querySelector('.actions-formulaire a')?.addEventListener('click', () => {
     if (estCreation && uid) effacerBrouillon(localStorage, uid);
   });
+  majAccordEmail = brancherAccordEmail(formulaire);
   formulaire.addEventListener('input', garder);
   formulaire.addEventListener('change', garder);
 
@@ -768,6 +822,7 @@ function construireFormulaire({ racine, agent, reglages, estCreation, estAdmin, 
     const inchangee = !estCreation && agent && valeurs.dateDelivrance === agent.dateDelivrance;
     return {
       ...valeurs,
+      adresse: adresseCarte(valeurs) || valeurs.adresse,
       numeroCarte: agent?.numeroCarte || '',
       anneeAcademique:
         (inchangee && agent.anneeAcademique) ||

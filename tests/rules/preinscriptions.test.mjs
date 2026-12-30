@@ -258,3 +258,28 @@ test('le public ne supprime pas la fiche d’un autre par une suppression seule 
   lot.delete(doc(db, 'preinscriptions', id));
   await assertFails(lot.commit());
 });
+
+const DETAIL = { avenue: 'Fictive', numero: '1', quartier: 'Essai', commune: 'Kasuku', ville: 'Kindu' };
+
+test('adresse détaillée : envoyée, et bornée par les règles', async () => {
+  const r = await envoyer({ adresse: '', ...DETAIL });
+  assert.equal(r.etat, 'envoyee');
+  const lu = await lire(`preinscriptions/${await matriculeKey('SPEC-001')}`);
+  assert.equal(lu.commune, 'Kasuku');
+  assert.equal(lu.adresse, 'Av. Fictive n° 1, Q. Essai');
+  await testEnv.clearFirestore();
+  await semer('reglages/preinscription', { ouverte: true, code: 'SPEC-2026' });
+  await assertFails(lotBrut({ avenue: 'A'.repeat(81) }));
+  await assertFails(lotBrut({ numero: 'A'.repeat(21) }));
+  await assertFails(lotBrut({ quartier: 'A'.repeat(61) }));
+  await assertFails(lotBrut({ commune: 'A'.repeat(61) }));
+  await assertFails(lotBrut({ ville: 12 }));
+  await assertFails(lotBrut({ parcelle: '1' }));
+});
+
+test('ancienne version de l’application : envoi avec la seule adresse accepté', async () => {
+  const v = valeurs();
+  for (const champ of Object.keys(DETAIL)) delete v[champ];
+  const r = await envoyerPreinscription(public_(), { valeurs: v, code: 'SPEC-2026', photo: null });
+  assert.equal(r.etat, 'envoyee');
+});

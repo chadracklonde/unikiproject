@@ -20,11 +20,11 @@ const AGENT = {
 };
 
 test('export : toutes les données de la fiche, sans les codes internes', () => {
-  assert.deepEqual(COLONNES, ['N° de carte', 'Nom', 'Postnom', 'Prénom', 'Date de naissance', 'Adresse', 'Fonction', 'Grade', 'Service', 'Catégorie', 'Matricule', 'Année d’engagement', 'E-mail professionnel', 'Accord e-mail', 'Accord photo', 'Accord données', 'Date de délivrance', 'Date d’expiration', 'Année académique', 'Statut', 'Carte imprimée', 'Fiche créée le', 'Fiche modifiée le']);
+  assert.deepEqual(COLONNES, ['N° de carte', 'Nom', 'Postnom', 'Prénom', 'Date de naissance', 'Adresse', 'Commune', 'Ville', 'Fonction', 'Grade', 'Service', 'Catégorie', 'Matricule', 'Année d’engagement', 'E-mail professionnel', 'Accord e-mail', 'Accord photo', 'Accord données', 'Date de délivrance', 'Date d’expiration', 'Année académique', 'Statut', 'Carte imprimée', 'Fiche créée le', 'Fiche modifiée le']);
   const [ligne] = lignesExport([{ ...AGENT, anneeEngagement: 2015, emailPro: 'a@univ-kindu.ac.cd', consentementEmail: true, consentementPhoto: true, consentementDonnees: true, dateDelivrance: '2026-10-01', anneeAcademique: '2026-2027', carteImprimee: false, creeLe: { toDate: () => new Date(2026, 9, 1) }, verificationId: 'code-secret-0000000', creePar: 'uid-interne' }]);
   assert.equal(ligne.length, COLONNES.length);
   assert.deepEqual(ligne.slice(4, 6), ['17/05/1980', 'Adresse privée']);
-  assert.deepEqual(ligne.slice(11), ['2015', 'a@univ-kindu.ac.cd', 'Oui', 'Oui', 'Oui', '01/10/2026', '', '2026-2027', 'Brouillon', 'Non', '01/10/2026', '']);
+  assert.deepEqual(ligne.slice(13), ['2015', 'a@univ-kindu.ac.cd', 'Oui', 'Oui', 'Oui', '01/10/2026', '', '2026-2027', 'Brouillon', 'Non', '01/10/2026', '']);
   assert.ok(!ligne.join(' ').includes('code-secret') && !ligne.join(' ').includes('uid-interne'));
   const html = htmlListe([AGENT], 'Service : Scolarité');
   assert.ok(html.includes('&lt;b&gt;Fonction') && html.includes('Service : Scolarité') && html.includes('Adresse privée'));

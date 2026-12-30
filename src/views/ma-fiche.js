@@ -1,11 +1,13 @@
 // Page publique /ma-fiche : l’agent pré-remplit sa fiche et reçoit un code QR.
 import { ajusterApercus, ajusterCartes, preparerApercuPublic } from '../card.js';
 import { envoyer } from '../data/preinscriptions.js';
-import { CATEGORIES, CATEGORIE_LABELS, validerPreinscription } from '../model.js';
+import { CATEGORIES, CATEGORIE_LABELS, VILLE_DEFAUT, validerPreinscription } from '../model.js';
 import { cadreInitial, chargerImageFichier, exporterPhoto } from '../photo.js';
 import { enregistrerImage, imageQr, partagerImage } from '../qr-image.js';
 import { BARRE_LIENS, SIGNATURE_PIED, icon } from '../ui.js';
-import { caseACocher, champSaisie, champSelect } from './agent-form.js';
+import {
+  brancherAccordEmail, caseACocher, champSaisie, champSelect, champsAdresse,
+} from './agent-form.js';
 
 const TAILLE_PHOTO = 250 * 1024;
 const NOM_IMAGE = 'code-uniki-agent.png';
@@ -41,7 +43,13 @@ function gabarit() {
               ${champSaisie({ id: 'postnom', label: 'Postnom', attrs: { maxlength: 60 } })}
               ${saisie('prenom', 'Prénom', { attrs: { maxlength: 60 } })}
               ${saisie('dateNaissance', 'Date de naissance', { type: 'date', attrs: { min: '1900-01-01' } })}
-              ${saisie('adresse', 'Adresse personnelle', { plein: true, aide: 'Privée : elle n’apparaît ni sur la carte ni sur la page publique.', attrs: { maxlength: 200 } })}
+            </div>
+          </section>
+          <section class="bloc-formulaire" aria-labelledby="titre-adresse">
+            <h2 id="titre-adresse">Adresse personnelle</h2>
+            <p class="aide">La carte porte l’avenue, le numéro et le quartier. L’adresse n’apparaît jamais sur la page publique de vérification.</p>
+            <div class="grille-champs">
+              ${champsAdresse({ ville: VILLE_DEFAUT })}
             </div>
           </section>
           <section class="bloc-formulaire" aria-labelledby="titre-poste">
@@ -59,7 +67,7 @@ function gabarit() {
               ${saisie('service', 'Service d’affectation', { attrs: { maxlength: 100 } })}
               ${champSaisie({ id: 'anneeEngagement', label: 'Année d’engagement', type: 'number', attrs: { min: 1950, inputmode: 'numeric' } })}
               ${champSaisie({ id: 'emailPro', label: 'E-mail professionnel', type: 'email', plein: true, attrs: { maxlength: 120 } })}
-              <div class="champ-plein">
+              <div class="champ-plein" data-accord-email>
                 ${caseACocher({ id: 'consentementEmail', label: 'J’accepte que mon e-mail professionnel apparaisse sur la page publique de vérification.' })}
               </div>
             </div>
@@ -160,6 +168,7 @@ export function afficherMaFiche(racine) {
     urlPhoto = fichier ? URL.createObjectURL(fichier) : '';
     dessiner();
   };
+  brancherAccordEmail(formulaire);
   formulaire.addEventListener('input', dessiner);
   dessiner();
 

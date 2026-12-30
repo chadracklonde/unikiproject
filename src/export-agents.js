@@ -1,6 +1,6 @@
 // Contenu de l'export de la liste des agents (Excel et PDF) : toutes les données
 // saisies. Ni la photo ni les codes internes (dont celui du code QR).
-import { CATEGORIE_LABELS, statutLabel } from './model.js';
+import { CATEGORIE_LABELS, adresseDetaillee, statutLabel } from './model.js';
 import { escapeHtml } from './ui.js';
 
 const date = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '');
@@ -15,6 +15,8 @@ const CHAMPS = [
   ['Prénom', (a) => a.prenom, 18],
   ['Date de naissance', (a) => date(a.dateNaissance), 16],
   ['Adresse', (a) => a.adresse, 40],
+  ['Commune', (a) => (adresseDetaillee(a) ? a.commune : ''), 18],
+  ['Ville', (a) => (adresseDetaillee(a) ? a.ville : ''), 14],
   ['Fonction', (a) => a.fonction, 24],
   ['Grade', (a) => a.grade, 18],
   ['Service', (a) => a.service, 30],
@@ -40,7 +42,7 @@ export function lignesExport(agents) {
   return agents.map((a) => CHAMPS.map(([, valeur]) => String(valeur(a) ?? '')));
 }
 
-// Page A4 autonome : un bloc par agent, les 23 champs ne tenant pas en tableau.
+// Page A4 autonome : un bloc par agent, les champs ne tenant pas en tableau.
 export function htmlListe(agents, filtre = '') {
   const jour = new Date().toLocaleDateString('fr-FR');
   const blocs = lignesExport(agents)

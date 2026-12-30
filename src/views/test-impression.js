@@ -15,7 +15,7 @@ const AGENT_ESSAI = {
   postnom: '',
   prenom: 'Essai',
   dateNaissance: '1990-01-01',
-  adresse: 'Adresse fictive — Kindu',
+  adresse: 'Av. Fictive n° 1, Q. Essai',
   fonction: 'Agent de test',
   grade: 'Grade de test',
   matricule: 'TEST-000',

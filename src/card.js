@@ -4,6 +4,7 @@
 
 import QRCode from 'qrcode';
 import {
+  adresseCarte,
   anneeAcademique,
   formatDateCourte,
   nomComplet,
@@ -47,6 +48,7 @@ export async function preparerCarte(agent, reglages, { specimen = false, signatu
 export function preparerApercuPublic(saisie, photoUrl, jour) {
   const agent = {
     ...saisie,
+    adresse: adresseCarte(saisie),
     matricule: String(saisie.matricule || '').trim().toUpperCase(),
     numeroCarte: '—',
     anneeAcademique: anneeAcademique(jour),

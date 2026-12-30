@@ -871,3 +871,129 @@ test('recherche publique : jamais un brouillon non imprimé', async () => {
   await semerCarte({ statut: 'brouillon', carteImprimee: false });
   await assertFails(setDoc(doc(saisie(), 'recherche/' + 'e'.repeat(64)), { agentId: 'agent-1', verificationId: VERIF_ID }));
 });
+
+/* ------------------------------------------------------------------ */
+/* Adresse détaillée                                                   */
+/* ------------------------------------------------------------------ */
+
+const CASES = { avenue: 'Fictive', numero: '1', quartier: 'Essai', commune: 'Kasuku', ville: 'Kindu' };
+const DETAIL = { ...CASES, adresse: 'Av. Fictive n° 1, Q. Essai' };
+// Correction complète, comme l'application l'enregistre.
+const corrigee = (extra = {}) => modification({ ...DETAIL, approuvee: true, modifieLe: new Date(), ...extra });
+
+function creation(extra) {
+  const db = saisie();
+  const lot = writeBatch(db);
+  lot.set(doc(db, 'agents/agent-1'), fiche({ creeLe: serverTimestamp(), modifieLe: serverTimestamp(), ...extra }));
+  lot.set(doc(db, 'verifications/' + VERIF_ID), verification());
+  return lot.commit();
+}
+
+test('adresse détaillée : acceptée sur la fiche, bornée, jamais publiée', async () => {
+  await assertFails(creation({ ...DETAIL, avenue: 'A'.repeat(81) }));
+  await assertFails(creation({ ...DETAIL, commune: 12 }));
+  await assertFails(creation({ ...DETAIL, parcelle: '1' }));
+  await assertSucceeds(creation(DETAIL));
+  for (const champ of Object.keys(CASES)) {
+    await assertFails(updateDoc(doc(saisie(), 'verifications/' + VERIF_ID), { [champ]: 'x' }));
+  }
+});
+
+test('ancienne version : une fiche enregistrée sans les cases reste acceptée', async () => {
+  await semerCarte(DETAIL);
+  const db = saisie();
+  const lot = writeBatch(db);
+  lot.set(doc(db, 'agents/agent-1'), fiche({
+    adresse: 'Adresse en un seul texte', creeLe: (await lire('agents/agent-1')).creeLe,
+    modifieLe: serverTimestamp(),
+  }));
+  lot.set(doc(db, 'verifications/' + VERIF_ID), verification());
+  await assertSucceeds(lot.commit());
+});
+
+test('adresse détaillée : correction d’une carte imprimée, approuvée puis appliquée', async () => {
+  await semerCarte({ statut: 'imprimee', carteImprimee: true });
+  await assertSucceeds(setDoc(doc(saisie(), 'modifications/agent-1'),
+    modification({ ...DETAIL, grade: 'Professeur ordinaire', modifieLe: serverTimestamp(), modifiePar: 'saisie1' })));
+  await assertSucceeds(updateDoc(doc(admin(), 'modifications/agent-1'), modifie('admin1', { approuvee: true })));
+  await semer('modifications/agent-1', corrigee({ grade: 'Professeur ordinaire' }));
+  const options = { champs: DETAIL, supprimer: true };
+  await assertFails(reimpression(saisie(), { ...options, champs: { ...DETAIL, commune: 'Autre' } }));
+  await assertSucceeds(reimpression(saisie(), options));
+  assert.equal((await lire('agents/agent-1')).commune, 'Kasuku');
+});
+
+test('ancienne version : elle réimprime une correction détaillée sans les cases', async () => {
+  await semerCarte({ statut: 'imprimee', carteImprimee: true, ...CASES, adresse: 'Av. Ancienne, Q. Essai', avenue: 'Ancienne' });
+  await semer('modifications/agent-1', corrigee({ grade: 'Professeur ordinaire' }));
+  await assertSucceeds(reimpression(saisie(), { champs: { adresse: DETAIL.adresse }, supprimer: true }));
+});
+
+test('correction sans les cases appliquée à une fiche détaillée', async () => {
+  await semerCarte({ statut: 'imprimee', carteImprimee: true, ...DETAIL });
+  await semer('modifications/agent-1', modification({ approuvee: true, modifieLe: new Date() }));
+  await assertSucceeds(reimpression(saisie(), {
+    champs: { grade: 'Chef de travaux', adresse: '12, avenue du Marché, Kindu' },
+    public: { grade: 'Chef de travaux' }, supprimer: true,
+  }));
+});
+
+// Les règles limitent le calcul : les parcours les plus lourds avec les cases,
+// pour un compte dont le rôle vient de la fiche utilisateur.
+test('adresse détaillée : création, correction, validation, impression et remplacement', async () => {
+  for (const [uid, role] of [['saisie1', 'saisie'], ['admin1', 'admin']]) {
+    await semer(`utilisateurs/${uid}`, { nom: uid, role, actif: true });
+  }
+  await semer('reglages/general', { nomRecteur: '' });
+  const chef = () => testEnv.authenticatedContext('admin1').firestore();
+  const agentSaisie = () => testEnv.authenticatedContext('saisie1').firestore();
+  const ecrire = (db, champs, statut) => {
+    const lot = writeBatch(db);
+    lot.update(doc(db, 'agents/agent-1'), champs);
+    lot.update(doc(db, 'verifications/' + VERIF_ID), { statut });
+    return lot.commit();
+  };
+  const db = agentSaisie();
+  await assertSucceeds((() => {
+    const l = writeBatch(db);
+    l.set(doc(db, 'agents/agent-1'), fiche({ ...DETAIL, creeLe: serverTimestamp(), modifieLe: serverTimestamp() }));
+    l.set(doc(db, 'verifications/' + VERIF_ID), verification());
+    return l.commit();
+  })());
+  await assertSucceeds(ecrire(agentSaisie(), modifie('saisie1', { commune: 'Alunguli' }), 'brouillon'));
+  await assertSucceeds(ecrire(chef(), modifie('admin1', { statut: 'validee' }), 'validee'));
+  await assertSucceeds(ecrire(chef(), modifie('admin1', { ville: 'Kalima' }), 'validee'));
+  await assertSucceeds(ecrire(agentSaisie(), modifie('saisie1', { statut: 'imprimee', carteImprimee: true }), 'imprimee'));
+  await assertSucceeds(ecrire(chef(), modifie('admin1', { statut: 'perdue' }), 'perdue'));
+  const c = chef();
+  const l = writeBatch(c);
+  l.update(doc(c, 'agents/agent-1'), remplacementValide({ carteImprimee: false, commune: 'Alunguli' }));
+  l.update(doc(c, 'verifications/' + VERIF_ID), { statut: 'annulee' });
+  l.set(doc(c, 'verifications/' + NOUVEAU_VERIF_ID), verification({
+    verificationId: NOUVEAU_VERIF_ID, numeroCarte: 'UNIKI-2026-00002', statut: 'validee',
+    dateDelivrance: '2027-01-05', dateExpiration: '2028-01-05',
+  }));
+  await assertSucceeds(l.commit());
+});
+
+test('adresse détaillée : remplacement d’une carte perdue avec une correction approuvée', async () => {
+  await semer('utilisateurs/admin1', { nom: 'admin1', role: 'admin', actif: true });
+  await semerCarte({ ...DETAIL, statut: 'perdue', carteImprimee: true });
+  await semer('modifications/agent-1', corrigee({ commune: 'Alunguli' }));
+  const chef = testEnv.authenticatedContext('admin1').firestore();
+  const remplacer = (champs) => {
+    const l = writeBatch(chef);
+    l.update(doc(chef, 'agents/agent-1'), remplacementValide({
+      carteImprimee: false, commune: 'Alunguli', grade: 'Chef de travaux', ...champs,
+    }));
+    l.update(doc(chef, 'verifications/' + VERIF_ID), { statut: 'annulee' });
+    l.set(doc(chef, 'verifications/' + NOUVEAU_VERIF_ID), verification({
+      verificationId: NOUVEAU_VERIF_ID, numeroCarte: 'UNIKI-2026-00002', statut: 'validee',
+      grade: 'Chef de travaux', dateDelivrance: '2027-01-05', dateExpiration: '2028-01-05',
+    }));
+    l.delete(doc(chef, 'modifications/agent-1'));
+    return l.commit();
+  };
+  await assertFails(remplacer({ dateDelivrance: '05/01/2027' }));
+  await assertSucceeds(remplacer({}));
+});

@@ -11,9 +11,10 @@ export function effacerBrouillon(stockage, uid) {
   }
 }
 
-// Seul un texte réellement saisi compte : la date du jour est préremplie.
+// Seul un texte réellement saisi compte : la date du jour et la ville sont préremplies.
 const saisi = (valeurs) =>
-  Object.entries(valeurs).some(([champ, v]) => champ !== 'dateDelivrance' && v !== '' && v !== false);
+  Object.entries(valeurs).some(([champ, v]) => champ !== 'dateDelivrance'
+    && !(champ === 'ville' && v === 'Kindu') && v !== '' && v !== false);
 
 export function garderBrouillon(stockage, uid, valeurs, maintenant = Date.now()) {
   if (!saisi(valeurs)) return effacerBrouillon(stockage, uid);
