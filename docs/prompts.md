@@ -1,10 +1,10 @@
-# Prompts OpenCode, projet UNIKI
+# Prompts OpenCode, projet UNIKI Agent
 Ouvrez le dossier du dépôt comme espace de travail. Lancez opencode à la racine du dossier. Demandez d’abord un plan (agent Plan), puis passez à l’agent Build après validation. Copiez un prompt à la fois. Testez et validez avant de passer au suivant.
 Avant de commencer, joignez `cahier-des-charges.md`, le logo et `maquette-carte-officiel.png` (à placer dans le dossier `docs`).
 
 ## Prompt 1 : contexte et mémoire du projet
 ```
-Nous créons UNIKI, l'application des cartes de service avec code QR de l'Université de Kindu (RDC), proposée par le service numérique. Lis docs/cahier-des-charges.md (s'il manque, demande-le-moi).
+Nous créons UNIKI Agent, la base de données des agents de l'Université de Kindu (RDC), qui sert aussi à sortir leurs cartes de service avec code QR. Elle est proposée par le service numérique. Lis docs/cahier-des-charges.md (s'il manque, demande-le-moi).
 
 Décisions :
 - Application web installable (PWA), ordinateur et téléphone, interface en français.

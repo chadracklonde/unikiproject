@@ -3,7 +3,7 @@ import { chercherFiches } from '../data/recherche.js';
 import { BARRE_LIENS, SIGNATURE_PIED, escapeHtml, icon } from '../ui.js';
 
 export function afficherAccueilPublic(racine, naviguer, connecte = false) {
-  document.title = 'Vérification des cartes de service — Université de Kindu';
+  document.title = 'UNIKI Agent — Université de Kindu';
   racine.innerHTML = `
     <div class="page-publique page-accueil">
       ${BARRE_LIENS}
@@ -11,14 +11,14 @@ export function afficherAccueilPublic(racine, naviguer, connecte = false) {
         <img src="/logo-uniki.png" alt="" width="44" height="52" />
         <div>
           <p class="surtitre">Université de Kindu</p>
-          <p class="titre-public">Cartes de service</p>
+          <p class="titre-public">UNIKI Agent</p>
         </div>
         <a class="bouton bouton-secondaire lien-connexion" href="${connecte ? '/' : '/connexion'}" data-link>${connecte ? 'Mon espace' : 'Connexion'}</a>
       </header>
       <main id="contenu" class="contenu-public">
         <div class="accueil-presentation">
           <h1 id="titre-page">Vérifier un agent de l’Université de Kindu</h1>
-          <p>Cette plateforme est celle des cartes de service de l’Université de Kindu. Chaque carte porte un code QR. Elle permet à un service, à une autorité ou à un partenaire de savoir si la personne qui la présente est bien un agent de l’Université et si sa carte est valide.</p>
+          <p>UNIKI Agent est la base de données des agents de l’Université de Kindu. La carte de service est tirée de cette base. Chaque carte porte un code QR. Elle permet à un service, à une autorité ou à un partenaire de savoir si la personne qui la présente est bien un agent de l’Université et si sa carte est valide.</p>
         </div>
         <section class="panneau" aria-labelledby="titre-chercher">
           <h2 id="titre-chercher">Rechercher une carte</h2>

@@ -7,9 +7,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['logo-uniki.png', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'UNIKI — Cartes de service',
-        short_name: 'UNIKI',
-        description: 'Gestion des cartes de service avec code QR de l’Université de Kindu.',
+        name: 'UNIKI Agent',
+        short_name: 'UNIKI Agent',
+        description: 'Base de données des agents de l’Université de Kindu, avec leurs cartes de service.',
         lang: 'fr',
         start_url: '/',
         scope: '/',

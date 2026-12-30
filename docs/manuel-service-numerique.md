@@ -1,4 +1,6 @@
-# Manuel du service numérique — cartes de service
+# Manuel du service numérique : UNIKI Agent
+
+UNIKI Agent est la base de données des agents de l’Université de Kindu. Elle sert aussi à sortir leurs cartes de service.
 
 ## Les deux rôles
 

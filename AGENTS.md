@@ -1,4 +1,5 @@
-# UNIKI : cartes de service avec code QR (Université de Kindu)
+# UNIKI Agent : base de données des agents de l’Université de Kindu
+Elle sert aussi à sortir leurs cartes de service avec code QR.
 Projet validé par le Conseil de l'Université, proposé par le service numérique.
 Référence : docs/cahier-des-charges.md, docs/maquette-carte-officiel.png, docs/prompts.md.
 

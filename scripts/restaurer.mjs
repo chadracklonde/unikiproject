@@ -10,7 +10,7 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { depuisTexte } from '../src/sauvegarde-format.js';
 
 export async function restaurer(db, fichier) {
-  if (fichier?.version !== 1) throw new Error('Ce fichier n’est pas une sauvegarde UNIKI.');
+  if (fichier?.version !== 1) throw new Error('Ce fichier n’est pas une sauvegarde UNIKI Agent.');
   if (!(await db.collection('agents').limit(1).get()).empty) {
     throw new Error('La base n’est pas vide : restauration annulée.');
   }
