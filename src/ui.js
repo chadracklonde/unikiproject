@@ -93,6 +93,6 @@ export function escapeHtml(value) {
 
 // La même mention au pied de tous les écrans, page publique comprise.
 // Barre en haut de chaque écran : accueil de la plateforme et site de l'Université.
-export const BARRE_LIENS = '<nav class="barre-liens" aria-label="Liens généraux"><a href="/accueil" data-link>Accueil</a><a href="https://univ-kindu.ac.cd">Site de l’Université</a></nav>';
+export const BARRE_LIENS = '<nav class="barre-liens" aria-label="Liens généraux"><a href="/accueil" data-link>Accueil</a><a href="https://univ-kindu.ac.cd">Site de l’Université</a><a href="/apropos" data-link>À propos</a></nav>';
 
 export const SIGNATURE_PIED = 'Service numérique · Université de Kindu<br />Made by <a href="https://wa.me/243814479335" target="_blank" rel="noopener noreferrer">Chadrack Londe</a>';

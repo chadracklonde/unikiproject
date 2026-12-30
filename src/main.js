@@ -18,6 +18,7 @@ import { vueTestImpression } from './views/test-impression.js';
 import { vueReglages } from './views/reglages.js';
 import { vueServices } from './views/services.js';
 import { afficherAccueilPublic } from './views/accueil-public.js';
+import { afficherAPropos } from './views/a-propos.js';
 import { vueJournal } from './views/journal.js';
 import { vueUtilisateurs } from './views/utilisateurs.js';
 import { vueCompte } from './views/compte.js';
@@ -127,7 +128,8 @@ subscribeAuth((nouvelEtat) => {
     !estRoutePublique(currentPath) &&
     currentPath !== '/connexion' &&
     currentPath !== '/' &&
-    currentPath !== '/accueil'
+    currentPath !== '/accueil' &&
+    currentPath !== '/apropos'
   ) {
     // Ne rediriger qu'une fois l'état d'authentification connu, pour préserver
     // un lien direct (par exemple /agents/… ou /reglages) après rechargement.
@@ -178,6 +180,11 @@ function rendre() {
 
   if (!authState.ready) {
     afficherChargement();
+    return;
+  }
+
+  if (currentPath === '/apropos') {
+    afficherAPropos(root);
     return;
   }
 
