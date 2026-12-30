@@ -1,0 +1,40 @@
+// Application Android d'UNIKI : elle affiche le site en plein écran (Trusted Web Activity).
+// La clé de signature reste hors de Git ; son chemin et son mot de passe viennent de l'environnement.
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'cd.ac.univkindu.uniki'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'cd.ac.univkindu.uniki'
+        minSdk 23
+        targetSdk 35
+        // À augmenter à chaque nouvelle version distribuée.
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            def cle = System.getenv('UNIKI_CLE')
+            if (cle) {
+                storeFile file(cle)
+                storePassword System.getenv('UNIKI_CLE_MOT_DE_PASSE')
+                keyAlias 'uniki'
+                keyPassword System.getenv('UNIKI_CLE_MOT_DE_PASSE')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2'
+}
