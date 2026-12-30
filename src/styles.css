@@ -406,6 +406,20 @@ p {
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
+/* iPhone : sans cela, le champ date prend sa propre largeur et dépasse du cadre. */
+.champ input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.champ input[type="date"]::-webkit-date-and-time-value {
+  min-height: 1.5em;
+  text-align: left;
+}
+
 .champ textarea {
   resize: vertical;
   min-height: 96px;
