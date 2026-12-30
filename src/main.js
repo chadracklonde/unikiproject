@@ -8,7 +8,7 @@ import {
   subscribeAuth
 } from './auth.js';
 import { loginEmail, roleLabel } from './model.js';
-import { SIGNATURE_PIED, escapeHtml, icon } from './ui.js';
+import { BARRE_LIENS, SIGNATURE_PIED, escapeHtml, icon } from './ui.js';
 import { consumeFlash } from './flash.js';
 import { effacerBrouillon } from './brouillon.js';
 import { vueAgents } from './views/agents.js';
@@ -126,7 +126,8 @@ subscribeAuth((nouvelEtat) => {
     authState.ready &&
     !estRoutePublique(currentPath) &&
     currentPath !== '/connexion' &&
-    currentPath !== '/'
+    currentPath !== '/' &&
+    currentPath !== '/accueil'
   ) {
     // Ne rediriger qu'une fois l'état d'authentification connu, pour préserver
     // un lien direct (par exemple /agents/… ou /reglages) après rechargement.
@@ -177,6 +178,12 @@ function rendre() {
 
   if (!authState.ready) {
     afficherChargement();
+    return;
+  }
+
+  // L'accueil public reste accessible une fois connecté.
+  if (currentPath === '/accueil') {
+    afficherAccueilPublic(root, naviguer, Boolean(authState.user));
     return;
   }
 
@@ -238,6 +245,7 @@ function afficherConnexion() {
     : '';
 
   root.innerHTML = `
+    ${BARRE_LIENS}
     <main id="contenu" class="page-connexion">
       <section class="connexion-presentation" aria-label="Présentation d’UNIKI">
         <div class="presentation-interieur">
@@ -475,6 +483,7 @@ function afficherApplication() {
 
   root.innerHTML = `
     <div class="coque-application">
+      ${BARRE_LIENS.replace('>Accueil<', '>Accueil public<')}
       <header class="entete">
         <div class="entete-contenu">
           <a class="marque" href="/" data-link aria-label="UNIKI, retour à l’accueil">

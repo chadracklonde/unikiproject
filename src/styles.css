@@ -3030,3 +3030,9 @@ a.compte-nom { color: inherit; }
 .accueil-moyens > .panneau { margin: 0; }
 .page-accueil .pied-public { background: #fff; }
 .liste-resultats { display: grid; gap: 8px; padding-left: 20px; }
+
+/* Liens communs à tous les écrans. */
+.barre-liens { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 8px 16px; background: #08182c; }
+.barre-liens a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 8px; color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
+.barre-liens a:hover { background: rgba(255, 255, 255, 0.12); }
+@media print { .barre-liens { display: none; } }
